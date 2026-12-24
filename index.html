@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clip hub</title>
+<meta name="claude:search" content="A video link organizer for coaches and fitness people. A person drops in saved video links, labels them in batches with big concept buttons, adds new buttons as needed, marks some as just for fun, credits creators, writes takeaways and longer notes, copies out a topic's notes, then flips through a rolodex of creators and concepts. Black and gold, built for a phone. Also known as a clip library, bookmark sorter or coaching swipe file.">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0b0c;--card:#19191c;--ink:#f5f1e6;--mut:#b5ad9b;--line:#38342b;--ac:#d8b04a;--on:#14110a;--nav:68px}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding:12px 0 260px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:var(--nav)}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid #f1d27a;outline-offset:2px}
+[hidden]{display:none!important}
+main{max-width:1040px;margin:auto;padding:20px 16px 28px}
+h1{font:400 clamp(32px,7vw,46px)/1.05 Anton,Impact,sans-serif;margin:0 0 6px}
+h2{font:600 20px/1.2 Oswald,sans-serif;margin:0}
+p{margin:0}a{color:var(--ac)}.mut{color:var(--mut)}.sm{font-size:14px}
+label,.lab{display:block;font-weight:600;font-size:14px;margin:16px 0 6px}
+input[type=text],input[type=url],textarea{width:100%;min-height:46px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px}
+::placeholder{color:var(--mut)}
+.btn{min-height:46px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.gold{background:var(--ac);color:var(--on);border-color:var(--ac)}
+.btn:disabled{background:var(--card);color:var(--mut);border-color:var(--line);cursor:default}
+.line .btn:not(.grow){flex:none}.keys{display:none}@media(hover:hover) and (pointer:fine){.keys{display:block}}
+.wide{width:100%}.bare{background:none;border-color:transparent;color:var(--mut)}
+.line{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.grow{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:none}
+.chips button[aria-pressed=true],.big button[aria-pressed=true]{background:var(--ac);color:var(--on);border-color:var(--ac);font-weight:600}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:8px}
+.big button{min-height:52px;padding:4px;border-radius:12px;border:1px solid var(--ac);background:none;font:600 17px/1.1 Oswald,sans-serif;overflow-wrap:anywhere}
+.big .plus{border-style:dashed;color:var(--ac)}.dock .big{max-height:178px;overflow-y:auto;padding:3px}
+.pick{display:grid;gap:8px}.pick label{display:flex;gap:10px;align-items:center;margin:0;min-height:48px;font-size:16px;font-weight:400}.pick input{width:22px;height:22px;flex:none;accent-color:var(--ac)}
+.head{margin-bottom:16px}
+.empty{background:var(--card);border-radius:14px;padding:28px 20px;display:grid;gap:12px;justify-items:start;margin-top:16px}
+/* nav */
+nav{position:fixed;inset:auto 0 0;height:var(--nav);background:#131315;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));z-index:4}
+nav button{background:none;border:0;border-top:3px solid transparent;font-size:14px;font-weight:600;color:var(--mut);display:grid;place-content:center;justify-items:center}
+nav button b{font:400 20px/1.1 Anton,Impact,sans-serif;color:var(--ink)}
+nav button[aria-current=page]{color:var(--ac);border-top-color:var(--ac)}nav button[aria-current=page] b{color:var(--ac)}
+/* sort */
+.rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:8px;margin-top:14px}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:2px 8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px 8px 4px}
+.row.on{border-color:var(--ac)}
+.row input[type=checkbox]{width:26px;height:26px;margin:auto;accent-color:var(--ac)}
+.row a{font-weight:600;display:inline-block;padding:4px 0}
+.row .btn{min-height:44px;padding:4px 12px}
+.cr{display:block;padding:12px}.cr .line{margin-top:8px;flex-wrap:nowrap}
+.dock{position:sticky;bottom:var(--nav);margin:16px -16px -28px;padding:12px 16px 14px;background:#131315;border-top:1px solid var(--line);z-index:3;display:grid;gap:10px}
+/* watch */
+.tile{background:var(--ac);color:var(--on);border-radius:16px;padding:20px;min-height:240px;display:flex;flex-direction:column;justify-content:space-between;gap:12px}
+.tile strong{font:400 clamp(44px,12vw,72px)/1 Anton,Impact,sans-serif;overflow-wrap:anywhere}
+.tile a{display:grid;place-items:center;min-height:50px;border:2px solid var(--on);border-radius:12px;color:var(--on);font-weight:600;text-decoration:none}
+@media(min-width:760px){.watch{display:grid;grid-template-columns:1fr 1.2fr;gap:28px}.tile{min-height:460px}}
+/* rolodex */
+.rolo{max-width:640px;margin:20px auto 0;padding-top:30px;position:relative}
+.rolo::before,.rolo::after{content:"";position:absolute;height:70px;background:var(--card);border:1px solid var(--line);border-radius:16px}
+.rolo::before{inset:0 20px auto;opacity:.6}.rolo::after{inset:14px 10px auto;opacity:.85}
+.card{position:relative;z-index:1;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;min-height:280px;display:flex;flex-direction:column}
+.card.turn{animation:turn .42s ease-out}@keyframes turn{from{transform:perspective(900px) rotateX(-75deg);opacity:.2}}
+.sig{font:600 clamp(28px,8vw,40px)/1.1 Oswald,sans-serif;color:var(--ac);overflow-wrap:anywhere;margin:0}
+.clip{border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}
+.clip:first-of-type{margin-top:14px}
+.notes{white-space:pre-wrap;border-left:0;background:var(--bg);border-radius:10px;padding:12px;margin:8px 0}
+.holes{display:flex;justify-content:center;gap:90px;margin-top:auto;padding-top:16px}.holes i{width:42px;height:16px;border-radius:0 0 10px 10px;background:var(--bg);border:1px solid var(--line)}
+.pager{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;margin:14px 0 22px}
+/* toast + dialog */
+#toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);background:var(--ink);color:#14110a;border-radius:12px;padding:8px 8px 8px 16px;display:flex;gap:10px;align-items:center;width:max-content;max-width:calc(100% - 32px);z-index:9;min-height:48px}
+#toast button{min-height:40px;border:0;background:none;font-weight:600;text-decoration:underline}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:20px;width:min(520px,calc(100% - 24px))}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<main id="main"><h1>Clip hub</h1><p class="mut">Opening your clips…</p></main>
+<nav aria-label="Screens" id="nav"></nav>
+<div id="toast" role="status" hidden><span id="tmsg"></span><button id="tundo">Undo</button></div>
+<dialog id="dlg"></dialog>
+<datalist id="people"></datalist>
+<script>
+/*clean-start*/
+// One link in, one tidy link out. key is the same for every copy of a post, so doubles are caught.
+function cleanLink(raw){
+  let u;try{u=new URL(raw.trim().replace(/^www\./i,'https://www.').replace(/^http:/i,'https:'))}catch(e){return null}
+  if(u.protocol!=='https:')return null;
+  const h=u.hostname.toLowerCase().replace(/^(www|m|mobile)\./,''),is=d=>h===d||h.endsWith('.'+d);let m,app,url,key;
+  const bare=()=>'https://'+u.hostname.toLowerCase()+u.pathname.replace(/\/+$/,'');
+  if(is('youtube.com')||is('youtu.be')){app='YouTube';
+    m=is('youtu.be')?u.pathname.match(/^\/([\w-]{6,})/):u.pathname.match(/^\/(?:shorts|live|embed)\/([\w-]+)/);
+    const id=m?m[1]:u.searchParams.get('v');
+    if(id&&/^[\w-]+$/.test(id)){key='yt:'+id;url=/shorts/.test(u.pathname)?'https://youtube.com/shorts/'+id:'https://www.youtube.com/watch?v='+id}else url=bare()+u.search}
+  else if(is('instagram.com')){app='Instagram';url=bare();m=u.pathname.match(/\/(?:reels?|p|tv)\/([\w-]+)/);if(m)key='ig:'+m[1]}
+  else if(is('facebook.com')||is('fb.watch')){app='Facebook';const q=new URLSearchParams();['v','story_fbid','fbid','id'].forEach(k=>u.searchParams.has(k)&&q.set(k,u.searchParams.get(k)));url=bare()+(''+q?'?'+q:'')}
+  else if(is('tiktok.com')){app='TikTok';url=bare()}
+  else if(is('threads.com')||is('threads.net')){app='Threads';url=bare()}
+  else if(is('x.com')||is('twitter.com')){app='X';url=bare()}
+  else if(is('reddit.com')){app='Reddit';url=bare()}
+  else{app=h;[...u.searchParams.keys()].forEach(k=>/^(utm_|fbclid|gclid|igsh)/i.test(k)&&u.searchParams.delete(k));url=bare()+u.search}
+  key=key||url.replace(/^https:\/\/(www\.)?/,'');
+  return{id:key.replace(/[^\w\-.~:@+]/g,'_').slice(0,180),url,app};
+}
+function findLinks(text){return String(text).split(/(?=https?:\/\/)|\s+/i).map(s=>(s.match(/^(https?:\/\/|www\.)[^\s<>"'{}|\\^`]+/i)||[''])[0].replace(/[).,!?;:\]]+$/,'')).filter(Boolean)}
+/*clean-end*/
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const IDEAS={train:['Movement & technique','Programming','Warm-ups','Recovery'],teach:['Cueing','Communication','Games','Class management'],mindset:['Motivation','Habits','Goal setting'],business:['Getting clients','Content','Running the gym'],psychology:['Behavior','Emotions','Relationships','Self-talk'],scripture:['Faith','Prayer','Wisdom','Encouragement']};
+const base={clips:new Map,creators:new Map,concepts:new Map},pend={clips:new Map,creators:new Map,concepts:new Map},ready={};
+let db=null,phase='loading',late=false,stale=false;
+let S={tab:'sort',pile:'sort',sel:[],arm:[],drop:'',said:'',cur:null,draft:null,credit:{},by:'creator',at:0,q:''};
+/* ---- data: a change shows at once, then saves ---- */
+const all=k=>{const m=new Map(base[k]);pend[k].forEach((v,i)=>v?m.set(i,v):m.delete(i));return m};
+const clips=()=>[...all('clips')].map(([id,c])=>({...c,id})).sort((a,b)=>b.savedAt-a.savedAt||a.id.localeCompare(b.id));
+const concepts=()=>[...all('concepts')].map(([id,c])=>({...c,id})).sort((a,b)=>(a.order||0)-(b.order||0)||a.name.localeCompare(b.name));
+const tops=()=>concepts().filter(c=>!c.parent),subs=p=>concepts().filter(c=>c.parent===p);
+const labs=c=>{const m=all('concepts');return(c.concepts||[]).filter(i=>m.has(i))};
+const names=c=>{const m=all('concepts');return labs(c).map(i=>m.get(i).name)};
+const maker=c=>all('creators').get(c.creator);
+// "Just for me" buttons (personal:true) ask for no creator and no takeaway.
+const fun=l=>{const m=all('concepts'),t=l.map(i=>m.get(i)).filter(Boolean);return t.length>0&&t.every(x=>x.personal||m.get(x.parent)?.personal)};
+const pileOf=c=>c.aside?'aside':!labs(c).length?'sort':!maker(c)&&!fun(labs(c))?'credit':'filed';
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let chain=Promise.resolve();
+function save(k,id,doc){
+  const before=all(k).get(id);pend[k].set(id,doc);
+  chain=chain.then(async()=>{
+    const ref=db.doc(k+'/'+id),go=()=>doc?ref.set(doc):ref.delete();
+    try{for(let n=0;;n++){try{await go();break}catch(e){if(n<4&&(e?.code==='unavailable'||e?.code==='resource_exhausted'))await wait(700*2**n+Math.random()*400);else throw e}}
+      doc?base[k].set(id,doc):base[k].delete(id)}
+    catch(e){say(e?.code==='quota_exceeded'?'Storage is full. Delete some clips first.':'That change did not save. Try it again.')}
+    if(pend[k].get(id)===doc)pend[k].delete(id);soon();
+  });
+  return before;
+}
+const strip=({id,...c})=>c;
+const patch=(c,p)=>save('clips',c.id,{...strip(c),...p});
+function creatorId(name){name=name.trim();if(!name)return null;const slug=name.replace(/^@/,'').toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'');
+  const id='c-'+(encodeURIComponent(slug).replace(/%/g,'~').slice(0,150)||'x');if(!all('creators').has(id))save('creators',id,{name,link:'',addedAt:Date.now()});return id}
+let tt,undo;
+function say(msg,u){$('tmsg').textContent=msg;undo=u;$('tundo').hidden=!u;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,u?7000:4000)}
+/* ---- pieces ---- */
+const day=t=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+const go=(c,cls='')=>/^https:\/\//.test(c.url)?`<a ${cls} href="${esc(c.url)}" data-open="${esc(c.id)}" target="_blank" rel="noopener noreferrer">Watch on ${esc(c.app)}</a>`:esc(c.app);
+const big=(sel,k)=>`<div class="big">${tops().map(t=>`<button data-${k}="${esc(t.id)}" aria-pressed="${sel.includes(t.id)}">${esc(t.name)}</button>`).join('')}<button id="newb" class="plus">+ New</button></div>`;
+const count=()=>{const n={sort:0,credit:0,aside:0,filed:0};clips().forEach(c=>n[pileOf(c)]++);return n};
+const queue=()=>clips().filter(c=>!c.aside&&!(pileOf(c)==='filed'&&(c.take||fun(labs(c))))).sort((a,b)=>(labs(b).length>0)-(labs(a).length>0));
+/* ---- screens ---- */
+const V={
+drop:()=>`<div class="head"><h1>Drop your links</h1><p class="mut">Paste as many as you like at once. Doubles are skipped.</p></div>
+<textarea id="drop" rows="8" aria-label="Video links" placeholder="Paste links here">${esc(S.drop)}</textarea>
+<button class="btn gold wide" id="add" style="margin-top:10px">Add links</button><p id="said" style="margin-top:12px" role="status">${esc(S.said)}</p>`,
+sort:()=>{const n=count(),L=clips().filter(c=>pileOf(c)===S.pile),ids=L.map(c=>c.id);S.sel=S.sel.filter(i=>ids.includes(i));const P=[['sort','To sort'],['credit','Needs credit'],['aside','Set aside']];
+ let h=`<div class="head"><h1>Sort</h1><p class="mut">${{sort:'Opening a clip ticks it for you. Tick more, choose what they are for, and label them together.<span class="keys sm">Keyboard: 1 to '+Math.min(9,tops().length)+' chooses, S labels the ticked clips.</span>',credit:'These are labeled. Name who made each one and it goes in the Rolodex.',aside:'Links that are not coaching clips. They stay out of the way until you bring them back.'}[S.pile]}</p></div>
+ <div class="chips">${P.map(([k,t])=>`<button data-pile="${k}" aria-pressed="${S.pile===k}">${t} ${n[k]}</button>`).join('')}</div>`;
+ if(!L.length)return h+`<div class="empty"><h2>${{sort:'Nothing left to sort',credit:'Every labeled clip has its creator',aside:'Nothing set aside'}[S.pile]}</h2>${S.pile==='sort'?`<button class="btn gold" data-tab="${n.credit?'sort" data-pile="credit':'drop'}">${n.credit?'Credit your clips':'Drop some links'}</button>`:''}</div>`;
+ if(S.pile==='credit')return h+`<div class="rows">${L.map(c=>`<div class="row cr"><div class="line"><div class="grow">${go(c)} <span class="mut sm">${day(c.savedAt)}</span></div><button class="btn" data-edit="${esc(c.id)}">Open card</button></div><p class="sm mut">${names(c).map(esc).join(', ')}</p><div class="line"><input type="text" list="people" id="cr-${esc(c.id)}" data-credit="${esc(c.id)}" aria-label="Who made it?" placeholder="Who made it?" value="${esc(S.credit[c.id])}" autocomplete="off"><button class="btn gold" data-give="${esc(c.id)}">Credit</button></div></div>`).join('')}</div>`;
+ h+=`<div class="line" style="margin-top:12px"><button class="btn" id="tickAll">${S.sel.length===L.length?'Untick all':'Tick all'}</button></div><div class="rows">${L.map(c=>`<div class="row ${S.sel.includes(c.id)?'on':''}"><input type="checkbox" id="t-${esc(c.id)}" data-tick="${esc(c.id)}" ${S.sel.includes(c.id)?'checked':''} aria-label="Tick ${esc(c.app)} clip from ${day(c.savedAt)}"><div>${go(c)}<div class="mut sm">Saved ${day(c.savedAt)}${c.opened?', opened':''}</div></div><button class="btn" data-edit="${esc(c.id)}">Card</button></div>`).join('')}</div>`;
+ const k=S.sel.length,s=k===1?'1 clip':k+' clips';
+ return h+(S.pile==='aside'?`<div class="dock"><button class="btn gold" id="back" ${k?'':'disabled'}>${k?'Bring back '+s:'Tick links to bring back'}</button></div>`
+ :`<div class="dock">${big(S.arm,'arm')}<div class="line"><button class="btn gold grow" id="label" ${k&&S.arm.length?'':'disabled'}>${!k?'Tick some clips':!S.arm.length?'Choose what '+(k===1?'it is':'they are')+' for':'Label '+s}</button><button class="btn" id="aside" ${k?'':'disabled'}>Set aside</button></div></div>`)},
+watch:()=>{const Q=queue();let c=clips().find(x=>x.id===S.cur);if(!c){c=Q[0];S.draft=null}if(!c)return`<h1>Watch</h1><div class="empty"><h2>You are all caught up</h2><p class="mut">Every clip has a creator, a concept and a takeaway.</p><button class="btn gold" data-tab="drop">Drop some links</button></div>`;
+ if(S.cur!==c.id||!S.draft){S.cur=c.id;S.draft={by:maker(c)?.name||S.credit[c.id]||'',take:c.take||'',use:c.use||'',notes:c.notes||'',lab:labs(c)}}const d=S.draft,open=tops().filter(t=>d.lab.includes(t.id)&&subs(t.id).length),i=Q.findIndex(x=>x.id===c.id);
+ return`<div class="head"><h1>Watch</h1><p class="mut">${i<0?'Filed. Change anything you like.':Q.length+(Q.length===1?' clip still needs':' clips still need')+' a creator, a concept or a takeaway.'}</p><p class="mut sm keys">Keyboard: 1 to ${Math.min(9,tops().length)} picks what it is for, S saves, N skips. Ctrl and Enter saves while you type.</p></div>
+ <div class="watch"><div class="tile"><span>Saved ${day(c.savedAt)}</span><strong>${esc(c.app)}</strong><span class="sm" style="overflow-wrap:anywhere">${esc(c.url.replace(/^https:\/\/(www\.)?/,''))}</span>${go(c)}</div>
+ <div><label for="by">Who made it?${fun(d.lab)?' Optional for this one':''}</label><input type="text" id="by" list="people" autocomplete="off" placeholder="Creator name or @handle" value="${esc(d.by)}">
+ <div class="lab">What is it for? Pick all that fit</div>${big(d.lab,'lab')}
+ ${open.map(t=>`<div class="lab">${esc(t.name)}, more exactly</div><div class="chips">${subs(t.id).map(s=>`<button data-lab="${esc(s.id)}" aria-pressed="${d.lab.includes(s.id)}">${esc(s.name)}</button>`).join('')}</div>`).join('')}
+ <label for="take">${fun(d.lab)?'Note, optional':'What will you take from it?'}</label><textarea id="take" rows="2" placeholder="One line for future you">${esc(d.take)}</textarea>
+ <label for="use">What could you use it for? Optional</label><input type="text" id="use" autocomplete="off" placeholder="A talk, a client, a class, a post, a journal entry" value="${esc(d.use)}">
+ <label for="notes">Notes, optional</label><textarea id="notes" rows="7" placeholder="Quotes, verses, questions, ideas to build on">${esc(d.notes)}</textarea><p class="mut sm" style="margin-top:4px">Your writing saves when you tap out of the box.</p>
+ <div class="line" style="margin-top:14px"><button class="btn gold grow" id="keep">Save and next</button><button class="btn" id="next">Skip</button></div>
+ <div class="line" style="margin-top:6px"><button class="btn bare" id="one-aside">Set aside</button><button class="btn bare" id="kill">Delete</button></div></div></div>`},
+rolodex:()=>{const F=clips().filter(c=>pileOf(c)==='filed');
+ let h=`<div class="head"><h1>Rolodex</h1></div><div class="line"><div class="chips"><button data-by="creator" aria-pressed="${S.by==='creator'}">Creators</button><button data-by="concept" aria-pressed="${S.by==='concept'}">Concepts</button></div></div><label for="q">Search</label><input type="text" id="q" placeholder="Creator, concept or anything you wrote" value="${esc(S.q)}">`;
+ return h+`<div id="res">${results(F)}</div>`}};
+const item=(c,who)=>`<div class="clip">${who&&maker(c)?`<b>${esc(maker(c).name)}</b>`:''}${c.take?`<p>${esc(c.take)}</p>`:''}${c.use?`<p class="sm"><b>Use it for:</b> ${esc(c.use)}</p>`:''}${c.notes?`<p class="notes">${esc(c.notes)}</p>`:''}<p class="sm mut">${names(c).map(esc).join(', ')}</p><div class="line">${go(c)}<button class="btn bare" data-edit="${esc(c.id)}">Edit</button></div></div>`;
+function groups(F){return S.by==='creator'?[...all('creators')].map(([id,p])=>({id,...p,list:F.filter(c=>c.creator===id)})).filter(g=>g.list.length).sort((a,b)=>a.name.replace(/^@/,'').localeCompare(b.name.replace(/^@/,''))):tops().map(t=>{const k=[t.id,...subs(t.id).map(s=>s.id)];return{...t,list:F.filter(c=>labs(c).some(i=>k.includes(i)))}})}
+function results(F,turn){
+ if(S.q.trim()){const q=S.q.trim().toLowerCase(),r=F.filter(c=>[maker(c)?.name,c.take,c.use,c.notes,c.app,...names(c)].join(' ').toLowerCase().includes(q));return r.map(c=>item(c,1)).join('')||'<p style="margin-top:18px">No filed clips match that.</p>'}
+ const G=groups(F);if(!G.length)return`<div class="empty"><h2>No cards yet</h2><p class="mut">Label a clip and name its creator, and their card starts here.</p><button class="btn gold" data-tab="sort">Start sorting</button></div>`;
+ S.at=Math.min(S.at,G.length-1);const g=G[S.at],con=S.by==='concept';
+ const parts=con?subs(g.id).map(s=>`<h2 style="margin-top:18px">${esc(s.name)}</h2>${g.list.filter(c=>labs(c).includes(s.id)).map(c=>item(c,1)).join('')||'<p class="mut sm">No clips yet</p>'}`).join(''):'';
+ const rest=con?g.list.filter(c=>!subs(g.id).some(s=>labs(c).includes(s.id))):g.list;
+ return`<div class="rolo"><article class="card ${turn?'turn':''}"><h2 class="sig">${esc(g.name)}</h2><p class="mut">${g.list.length} ${g.list.length===1?'clip':'clips'}${!con&&/^https:\/\//.test(g.link)?` · <a href="${esc(g.link)}" target="_blank" rel="noopener noreferrer">Their page</a>`:''}</p>
+ ${parts}${parts&&rest.length?'<h2 style="margin-top:18px">Not broken down yet</h2>':''}${rest.map(c=>item(c,con)).join('')}
+ <div style="margin-top:14px"><button class="btn" data-${con?'split':'who'}="${esc(g.id)}">${con?'Edit or break down':'Edit creator'}</button> <button class="btn" id="copyn">Copy notes</button></div><div class="holes"><i></i><i></i></div></article></div>
+ <div class="pager"><button class="btn" id="prev">Previous</button><span>${S.at+1} of ${G.length}</span><button class="btn" id="fwd">Next</button></div>
+ <div class="chips" style="justify-content:center">${G.map((x,i)=>`<button data-at="${i}" aria-pressed="${i===S.at}">${esc(x.name)}</button>`).join('')}</div>`}
+/* ---- drawing ---- */
+const typing=()=>{const a=document.activeElement;return a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.type!=='checkbox'&&$('main').contains(a)};
+function draw(o={}){
+ if(phase!=='ok'){$('nav').hidden=true;$('main').innerHTML=`<h1>Clip hub</h1><p class="mut">${phase==='loading'?(late?'Your clips are taking a while to load. Still trying.':'Opening your clips…'):phase==='lost'?'Lost the connection to your clips. Close this page and open it again.':'Your clips are private. Sign in to claude.ai and open this page there.'}</p>`;return}
+ stale=false;const f=document.activeElement,fid=f?.id,fd=f?.dataset&&Object.entries(f.dataset)[0],pos=f?.selectionStart,n=count();$('nav').hidden=false;
+ $('nav').innerHTML=[['drop','Drop','+'],['sort','Sort',n.sort+n.credit],['watch','Watch',queue().length],['rolodex','Rolodex',n.filed]].map(([k,t,x])=>`<button data-tab="${k}" ${S.tab===k?'aria-current="page"':''}><b>${x}</b>${t}</button>`).join('');
+ $('main').innerHTML=V[S.tab]();$('people').innerHTML=[...all('creators').values()].map(p=>`<option value="${esc(p.name)}">`).join('');
+ if(o.top)scrollTo(0,0);else{const e=(fid&&$(fid))||(fd&&[...document.querySelectorAll(`[data-${fd[0]}]`)].find(x=>x.dataset[fd[0]]===fd[1]));if(e&&e!==document.activeElement){e.focus({preventScroll:true});if(pos!=null)try{e.setSelectionRange(pos,pos)}catch(_){}}}
+}
+// Never redraw under a finger or a cursor: the tap or the typing would be lost.
+let st,held=false;const calm=()=>stale&&!typing()&&!held&&draw();
+function soon(){clearTimeout(st);st=setTimeout(()=>{stale=true;calm()},60)}
+addEventListener('focusout',()=>setTimeout(calm,350));
+addEventListener('pointerdown',()=>held=true,true);for(const x of ['pointerup','pointercancel'])addEventListener(x,()=>setTimeout(()=>{held=false;calm()},80),true);
+const flip=()=>{$('res').innerHTML=results(clips().filter(c=>pileOf(c)==='filed'),1)};
+/* ---- dialogs ---- */
+function splitDlg(id){const t=all('concepts').get(id);if(!t)return;const have=subs(id),kind=k=>`<label><input type="radio" name="kind" id="kind-${k?'me':'learn'}" data-kind="${k?1:''}" ${!!t.personal===k?'checked':''}>${k?'Just for me: no creator or takeaway needed':'Learning: needs a creator and a takeaway'}</label>`,ideas=(IDEAS[id]||[]).filter(n=>!have.some(s=>s.name.toLowerCase()===n.toLowerCase()));
+ $('dlg').innerHTML=`<h2>Edit ${esc(t.name)}</h2><label for="tn">Button name</label><input type="text" id="tn" data-ren="${esc(id)}" maxlength="24" value="${esc(t.name)}"><div class="pick" style="margin:10px 0 18px">${kind(false)}${kind(true)}</div><h2>Break it down</h2><p class="mut sm">Clips stay under ${esc(t.name)}. Smaller concepts are extra detail you add on each clip's card.</p>${have.map(s=>`<div class="line" style="margin-top:8px"><input class="grow" style="width:auto" type="text" data-ren="${esc(s.id)}" aria-label="Concept name" maxlength="40" value="${esc(s.name)}"><button class="btn" data-rm="${esc(s.id)}">Remove</button></div>`).join('')}
+ ${ideas.length?`<div class="lab">Ideas to start with</div><div class="chips">${ideas.map(n=>`<button data-idea="${esc(n)}">Add ${esc(n)}</button>`).join('')}</div>`:''}
+ <label for="newc">Add your own</label><div class="line"><input class="grow" style="width:auto" type="text" id="newc" maxlength="40"><button class="btn gold" id="addc">Add</button></div><button class="btn wide" data-close style="margin-top:16px">Done</button><button class="btn bare wide" id="rmtop">Remove this button</button>`;$('dlg').dataset.id=id;if(!$('dlg').open)$('dlg').showModal()}
+function newDlg(){$('dlg').innerHTML=`<h2>New button</h2><label for="nb">What should it say?</label><input type="text" id="nb" maxlength="24" autocomplete="off" placeholder="Like Cooking or Parenting"><div class="pick" style="margin-top:12px"><label><input type="radio" name="nk" id="nk-learn" checked>Learning: needs a creator and a takeaway</label><label><input type="radio" name="nk" id="nk-me">Just for me: no creator or takeaway needed</label></div><p class="sm" id="nerr" role="status"></p><div class="line" style="margin-top:14px"><button class="btn gold grow" id="mkb">Add button</button><button class="btn" data-close>Cancel</button></div>`;$('dlg').showModal();$('nb').focus()}
+function addSub(n){n=n.trim();const p=$('dlg').dataset.id;if(!n||subs(p).some(s=>s.name.toLowerCase()===n.toLowerCase()))return;save('concepts','s-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),{name:n,parent:p,order:subs(p).length+1});splitDlg(p);draw()}
+function whoDlg(id){const p=all('creators').get(id);if(!p)return;$('dlg').innerHTML=`<h2>Edit creator</h2><label for="wn">Name or @handle</label><input type="text" id="wn" value="${esc(p.name)}"><label for="wl">Link to their page</label><input type="url" id="wl" placeholder="https://" value="${esc(p.link)}"><p class="sm" id="werr" role="status" style="margin-top:6px"></p><div class="line" style="margin-top:14px"><button class="btn gold grow" id="wsave">Save</button><button class="btn" data-close>Cancel</button></div>`;$('dlg').dataset.id=id;$('dlg').showModal()}
+/* ---- actions ---- */
+function change(list,p,msg){const old=list.map(c=>[c.id,strip(c)]);list.forEach(c=>patch(c,typeof p==='function'?p(c):p));say(msg,()=>{old.forEach(([i,d])=>save('clips',i,d));draw()})}
+const picked=()=>clips().filter(c=>S.sel.includes(c.id)),plural=n=>n===1?'1 clip':n+' clips';
+function give(id){const c=clips().find(x=>x.id===id),n=(S.credit[id]||'').trim();if(!n)return $('cr-'+id)?.focus();const cr=creatorId(n);delete S.credit[id];document.activeElement?.blur();change([c],{creator:cr},'Credited to '+n+'.');draw()}
+function step(id){const Q=queue(),i=Q.findIndex(c=>c.id===id);const n=Q.filter(c=>c.id!==id);S.draft=null;S.cur=(Q[i+1]||n[0]||{}).id||null}
+const tog=(a,v)=>a.includes(v)?a.filter(x=>x!==v):[...a,v];
+const act={
+ add(){const L=findLinks($('drop').value),have=all('clips');let n=0,dup=0,bad=0;L.forEach((r,i)=>{const c=cleanLink(r);if(!c)return bad++;if(have.has(c.id))return dup++;const d={url:c.url,app:c.app,savedAt:Date.now()-i,concepts:[],creator:null,take:'',aside:false,opened:false};have.set(c.id,d);save('clips',c.id,d);n++});
+  S.said=!L.length?'No links found in that. Copy a video link and paste it here.':(n?`Added ${plural(n)}.`:'Nothing new.')+(dup?` ${dup} already in your hub.`:'')+(bad?` ${bad} could not be read.`:'');if(L.length)S.drop='';draw()},
+ tickAll(){const L=clips().filter(c=>pileOf(c)===S.pile).map(c=>c.id);S.sel=S.sel.length===L.length?[]:L;draw()},
+ label(){const L=picked(),a=[...S.arm];S.sel=[];S.arm=[];change(L,c=>({concepts:[...new Set([...labs(c),...a])]}),`Labeled ${plural(L.length)}.`);draw()},
+ aside(){const L=picked();S.sel=[];change(L,{aside:true},`Set aside ${plural(L.length)}.`);draw()},
+ back(){const L=picked();S.sel=[];change(L,{aside:false},`Brought back ${plural(L.length)}.`);draw()},
+ keep(){const c=clips().find(x=>x.id===S.cur),d=S.draft;const p={concepts:d.lab,take:d.take.trim(),use:(d.use||'').trim(),notes:(d.notes||'').trim(),creator:d.by.trim()?creatorId(d.by):null,aside:false},id=c.id;delete S.credit[id];step(id);change([c],p,!d.lab.length?'Saved. It still needs a concept.':p.creator?'Filed under '+d.by.trim()+'.':fun(d.lab)?'Filed, just for you.':'Saved to Needs credit.');draw({top:1})},
+ next(){step(S.cur);draw({top:1})},
+ 'one-aside'(){const c=clips().find(x=>x.id===S.cur);step(c.id);change([c],{aside:true},'Set aside.');draw({top:1})},
+ kill(){const c=clips().find(x=>x.id===S.cur);step(c.id);save('clips',c.id,null);say('Deleted.',()=>{save('clips',c.id,strip(c));draw()});draw({top:1})},
+ prev(){const n=groups(clips().filter(c=>pileOf(c)==='filed')).length;S.at=(S.at+n-1)%n;flip();$('prev').focus({preventScroll:true})},
+ fwd(){const n=groups(clips().filter(c=>pileOf(c)==='filed')).length;S.at=(S.at+1)%n;flip();$('fwd').focus({preventScroll:true})},
+ tundo(){$('toast').hidden=true;const u=undo;undo=null;u?.()},
+ copyn(){const F=clips().filter(c=>pileOf(c)==='filed'),g=groups(F)[S.at];const txt=g.name+'\n\n'+g.list.map(c=>[c.take,c.use&&'Use it for: '+c.use,c.notes,'Creator: '+(maker(c)?.name||'not named'),c.url].filter(Boolean).join('\n')).join('\n\n');
+  const box=()=>{$('dlg').innerHTML=`<h2>Copy these notes</h2><textarea id="out" rows="12" readonly aria-label="Notes" style="margin-top:12px">${esc(txt)}</textarea><button class="btn wide" data-close style="margin-top:12px">Done</button>`;$('dlg').showModal();$('out').select()};
+  if(navigator.clipboard?.writeText)navigator.clipboard.writeText(txt).then(()=>say('Copied '+plural(g.list.length)+' with creators and links.'),box);else box()},
+ newb(){newDlg()},
+ mkb(){const n=$('nb').value.trim();if(!n)return $('nerr').textContent='Give the button a name.';const old=tops().find(t=>t.name.toLowerCase()===n.toLowerCase()),id=old?old.id:'k-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  if(!old)save('concepts',id,{name:n,parent:null,order:Math.max(0,...tops().map(t=>t.order||0))+1,personal:$('nk-me').checked});
+  $('dlg').close();if(S.tab==='watch'&&S.draft){if(!S.draft.lab.includes(id))S.draft.lab.push(id)}else if(!S.arm.includes(id))S.arm.push(id);say(old?'You already have that button, so it is picked for you.':'Added '+n+'. It is picked for you.');draw()},
+ rmtop(){const id=$('dlg').dataset.id,L=[id,...subs(id).map(x=>x.id)].map(i=>[i,all('concepts').get(i)]);L.forEach(([i])=>save('concepts',i,null));S.arm=S.arm.filter(i=>i!==id);S.at=0;$('dlg').close();say('Removed '+L[0][1].name+'. Clips with no other label are back in To sort.',()=>{L.forEach(([i,d])=>save('concepts',i,d));draw()});draw()},
+ addc(){addSub($('newc').value);$('newc').focus()},
+ wsave(){const id=$('dlg').dataset.id,p=all('creators').get(id),n=$('wn').value.trim(),l=$('wl').value.trim();if(!n)return $('werr').textContent='A creator needs a name.';if(l&&!/^https:\/\/\S+\.\S+/.test(l))return $('werr').textContent='Start the link with https://';save('creators',id,{...p,name:n,link:l});$('dlg').close();draw()}
+};
+document.addEventListener('click',e=>{
+ const a=e.target.closest('a[data-open]');if(a){const c=clips().find(x=>x.id===a.dataset.open);if(S.tab==='sort'&&S.pile==='sort'&&!S.sel.includes(c.id))S.sel.push(c.id);if(!c.opened)patch(c,{opened:true});setTimeout(()=>typing()||draw(),0);return}
+ const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+ if(act[b.id])return act[b.id]();
+ if(d.tab||d.pile){if(d.tab)S.tab=d.tab;if(d.pile){S.pile=d.pile;S.sel=[]}draw({top:!!d.tab})}
+ else if(d.arm){S.arm=tog(S.arm,d.arm);draw()}
+ else if(d.lab){S.draft.lab=tog(S.draft.lab,d.lab);const k=subs(d.lab).map(s=>s.id);if(!S.draft.lab.includes(d.lab))S.draft.lab=S.draft.lab.filter(i=>!k.includes(i));draw()}
+ else if(d.edit){S.tab='watch';S.cur=d.edit;S.draft=null;draw({top:1})}
+ else if(d.give)give(d.give);
+ else if(d.by){S.by=d.by;S.at=0;draw()}
+ else if(d.at){S.at=+d.at;flip()}
+ else if(d.split)splitDlg(d.split);else if(d.who)whoDlg(d.who);
+ else if(d.idea)addSub(d.idea);
+ else if(d.rm){save('concepts',d.rm,null);splitDlg($('dlg').dataset.id);draw()}
+ else if('close'in d){$('dlg').close();draw()}
+});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='drop')S.drop=t.value;else if(t.id==='by')S.draft.by=t.value;else if(['take','use','notes'].includes(t.id))S.draft[t.id]=t.value;else if(t.dataset.credit)S.credit[t.dataset.credit]=t.value;else if(t.id==='q'){S.q=t.value;$('res').innerHTML=results(clips().filter(c=>pileOf(c)==='filed'))}else if(t.dataset.tick){S.sel=tog(S.sel,t.dataset.tick);draw()}});
+document.addEventListener('change',e=>{
+ if(['take','use','notes'].includes(e.target.id)&&S.tab==='watch'){const c=clips().find(x=>x.id===S.cur),k=e.target.id,v=e.target.value.trim();if(c&&v!==(c[k]||''))patch(c,{[k]:v});return}
+ if('kind' in e.target.dataset){const t=$('dlg').dataset.id;save('concepts',t,{...all('concepts').get(t),personal:!!e.target.dataset.kind});draw();return}
+ const i=e.target.dataset.ren;if(i&&e.target.value.trim()){save('concepts',i,{...all('concepts').get(i),name:e.target.value.trim()});draw()}});
+document.addEventListener('keydown',e=>{
+ const W=S.tab==='watch',T=S.tab==='sort'&&S.pile==='sort';
+ if(phase==='ok'&&!$('dlg').open&&!e.repeat&&!e.altKey&&(W||T)){const k=e.key.toLowerCase(),mod=e.ctrlKey||e.metaKey,press=i=>{const b=$(i);if(b&&!b.disabled){e.preventDefault();document.activeElement?.blur();act[i]()}};
+  if(W&&mod&&k==='enter')return press('keep');
+  if(!mod&&!typing()){if(k==='s')return press(W?'keep':'label');if(W&&k==='n')return press('next');const t=/^[1-9]$/.test(k)&&tops()[k-1];if(t){e.preventDefault();return document.querySelector(`[data-${W?'lab':'arm'}="${CSS.escape(t.id)}"]`)?.click()}}}
+ if(e.key!=='Enter')return;if(e.target.dataset.credit)give(e.target.dataset.credit);if(e.target.id==='nb'){e.preventDefault();act.mkb()}if(e.target.id==='newc'){e.preventDefault();act.addc()}});
+addEventListener('claude:export',e=>{if(phase==='ok')e.detail.setRows('#main',clips().map(c=>({Pile:{sort:'To sort',credit:'Needs credit',aside:'Set aside',filed:'Filed'}[pileOf(c)],Creator:maker(c)?.name||'',Concepts:names(c).join(', '),Takeaway:c.take||'','Use it for':c.use||'',Notes:c.notes||'',App:c.app,Link:c.url})))});
+/* ---- start ---- */
+const hot=self.claude?.hot;hot?.snapshot?.(()=>S);
+async function start(d){if(d?.tab)S={...S,...d};draw();
+ db=self.claude?.use?await claude.use('db').catch(()=>null):null;if(!db){phase='none';return draw()}
+ const t=setTimeout(()=>{late=true;if(phase==='loading')draw();else say('Your clips may be out of date. Still trying to connect.')},10000);
+ for(const k of Object.keys(base))db.collection(k).onSnapshot(s=>{base[k]=new Map(s.docs.map(x=>[x.id,x.data()]));if(!s.metadata.fromCache)ready[k]=1;if(ready.clips&&ready.creators&&ready.concepts){clearTimeout(t);phase='ok'}soon()},()=>{clearTimeout(t);phase='lost';draw()});
+}
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script></body></html>
