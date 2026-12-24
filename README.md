@@ -1,25 +1,20 @@
 # Clip hub
 
-A private stockpile of saved video links, sorted for learning and use. It holds links, creator credits and notes. It never copies or re-hosts a video.
+A free place to watch, label and credit the coaching clips you save. The clip plays beside its labels, in the platform's own player. No video is ever copied or stored here.
 
-## How it works
-1. **Drop**: paste many links at once. Doubles are skipped and tracking codes are removed.
-2. **Sort**: tick several clips and label them together. Labeled clips wait in **Needs credit** until the creator is named.
-3. **Watch**: one clip at a time, with creator, labels, takeaway, "use it for" and longer notes.
-4. **Rolodex**: flip through filed clips by creator or by concept, search everything, copy a topic's notes.
+| Path | What it is |
+| --- | --- |
+| `docs/index.html` | The site. One file, served by GitHub Pages from `/docs` |
+| `supabase/001_hub.sql` | Storage and the rules about who can see what |
+| `index.html` | The earlier hub that runs inside Claude, kept until everything has moved |
+| `test/` | Checks for both, using made-up clips and people |
 
-Buttons are either **Learning** (needs a creator, asks for a takeaway) or **Just for me** (needs neither).
+## Privacy
 
-## Files
-- `index.html`: the whole app, one page, no build step
-- `test/flow.test.js`: walks the main flow in a browser with made-up clips. Run `node test/flow.test.js` (needs Playwright)
-- `PROGRESS.md`: what is done, what is next
+Saved links, notes and names never belong in this repo. They live in Supabase behind each person's sign-in. The key in `docs/index.html` is the publishable one, meant to be seen. The database rules do the protecting: the web cannot reach the tables, only the `hub_*` functions, and those check who is calling.
 
-## Where the data lives
-The app runs as a private Claude artifact and saves in that artifact's database, readable and writable only by its owner. Opened anywhere else, the page has nowhere to save and says so. No saved links or notes belong in this repo; `private/` is ignored by git.
+## Checks
 
-| Collection | Fields |
-|---|---|
-| `clips` | `url`, `app`, `savedAt`, `concepts[]`, `creator`, `take`, `use`, `notes`, `aside`, `opened` |
-| `creators` | `name`, `link`, `addedAt` |
-| `concepts` | `name`, `parent`, `order`, `personal` |
+- `node test/flow.test.js` walks the earlier hub.
+- `supabase/test.sql` checks the rules and undoes itself. Run it with `psql` on a throwaway database.
+- `node test/site.test.js` walks the site against the same kind of database. Set `PGHOST`, `PGPORT` and `SHOTS` (a folder for screenshots).

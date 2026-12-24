@@ -1,0 +1,56 @@
+// Walks the site with made-up people. The browser talks to the real storage rules in a throwaway local Postgres.
+// PGHOST and PGPORT must point at a database that has supabase/001_hub.sql loaded over a stub auth schema.
+const {chromium}=require('playwright'),assert=require('assert'),path=require('path'),fs=require('fs'),http=require('http'),{execFile}=require('child_process'),crypto=require('crypto');
+const sql=q=>new Promise((ok,no)=>execFile('psql',['-U','postgres','-qAt','-v','ON_ERROR_STOP=1','-c',q],(e,o,er)=>e?no(new Error((er.match(/ERROR:\s+(.*)/)||[,er])[1])):ok(o.trim().split('\n').pop())));
+const lit=v=>v===null||v===undefined?'null':typeof v==='object'?"'"+JSON.stringify(v).replace(/'/g,"''")+"'::jsonb":typeof v==='number'||typeof v==='boolean'?String(v):"'"+String(v).replace(/'/g,"''")+"'";
+const users={};let off=false;const frames=[];
+async function api(route){const r=route.request(),u=new URL(r.url()),b=r.postDataJSON()||{};const H={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'};
+  if(r.method()==='OPTIONS')return route.fulfill({status:200,headers:H});if(off)return route.abort('internetdisconnected');
+  const send=(s,j)=>route.fulfill({status:s,headers:H,contentType:'application/json',body:JSON.stringify(j)}),ses=x=>({access_token:x.id,refresh_token:x.id,expires_in:3600});
+  if(u.pathname.endsWith('/signup')){if(users[b.email])return send(422,{error_code:'user_already_exists',msg:'x'});const x=users[b.email]={id:crypto.randomUUID(),pw:b.password};await sql(`insert into auth.users values ('${x.id}','${b.email}')`);return send(200,ses(x))}
+  if(u.pathname.endsWith('/token')){const x=users[b.email];return x&&x.pw===b.password?send(200,ses(x)):send(400,{error_code:'invalid_credentials',msg:'x'})}
+  if(u.pathname.includes('/auth/'))return send(200,{});
+  const id=(r.headers().authorization||'').slice(7),fn=u.pathname.split('/').pop();
+  try{const o=await sql(`begin; select set_config('request.jwt.claims','${id?JSON.stringify({sub:id}):''}',true); set local role ${id?'authenticated':'anon'}; create temp table o on commit drop as select 1; reset role; set local role ${id?'authenticated':'anon'}; select coalesce(to_jsonb(public.${fn}(${Object.entries(b).map(([k,v])=>k+' => '+lit(v)).join(', ')}))::text,'null'); commit;`.replace(/create temp table[^;]*; reset role; set local role \w+; /,''));return send(200,o?JSON.parse(o):null)}
+  catch(e){return send(400,{message:e.message})}}
+(async()=>{
+  const srv=http.createServer((q,s)=>{s.setHeader('content-type','text/html');s.end(fs.readFileSync(path.join(__dirname,'..','docs','index.html')))}).listen(0);const base=`http://localhost:${srv.address().port}/`;
+  const b=await chromium.launch(),errors=[];
+  const device=async(o)=>{const c=await b.newContext(o),p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>m.type()==='error'&&/Content Security|Refused/.test(m.text())&&errors.push(m.text()));await c.route('https://*.supabase.co/**',api);await c.route(/fonts\.g/,r=>r.abort());await c.route(/youtube-nocookie|instagram\.com|facebook\.com/,r=>{frames.push(r.request().url());r.fulfill({contentType:'text/html',body:'<body style="background:#234;color:#fff">player<script>window.born=Math.random()</script>'})});return p};
+  const PC={viewport:{width:1280,height:850}},PH={viewport:{width:390,height:800},hasTouch:true};const nav=(p,t)=>p.click(`nav [data-tab=${t}]`),rest=ms=>new Promise(r=>setTimeout(r,ms));
+  const settle=async p=>{for(let i=0;i<60;i++){await rest(150);if(await p.evaluate(()=>document.querySelector('#net').hidden))break}await rest(500)};
+  try{
+    const code='test-owner-'+crypto.randomBytes(8).toString('hex');await sql(`insert into cliphub.invites(code,admin) values ('${code}',true)`);
+    const p=await device(PC);await p.goto(base);await p.waitForSelector('#signin');assert.equal(await p.locator('nav').isVisible(),false,'stranger sees only the door');
+    await p.fill('#em','nobody@example.com');await p.fill('#pw','wrong password');await p.click('#signin');await p.waitForFunction(()=>/do not match/.test(document.querySelector('.err').textContent));
+    await p.goto(base+'#join='+code);await p.reload();await p.waitForSelector('#join');await p.fill('#nm','Owner');await p.fill('#em','owner@example.com');await p.fill('#pw','long enough pw');await p.click('#join');assert.match(await p.textContent('.err'),/18/);await p.check('#adult');await p.click('#join');await p.waitForSelector('#drop');await settle(p);
+    await p.fill('#drop','https://youtube.com/shorts/AAAAAAAAAA1 https://www.instagram.com/reel/BBBBBB1/ https://www.facebook.com/share/r/CCCC1/ https://www.threads.com/share/DDDD1 https://youtube.com/shorts/AAAAAAAAAA1');await p.click('#add');assert.match(await p.textContent('#said'),/Added 4 clips\. 1 already/);await settle(p);
+    await nav(p,'watch');await p.waitForSelector('#stage iframe');const f=()=>p.frames().find(x=>/youtube/.test(x.url()));await rest(300);const born=await f().evaluate(()=>window.born);
+    const s=await p.locator('#stage').boundingBox(),m=await p.locator('#main').boundingBox();assert.ok(s.x+s.width<=m.x+1&&s.width>300,'player sits left of the labels');
+    await p.click('[data-lab=train]');await p.click('[data-lab=teach]');await p.fill('#by','Coach <X>');await p.fill('#take','Hips first');await p.fill('#notes','PRIVATE NOTE');await p.click('h1');await settle(p);
+    assert.equal(await f().evaluate(()=>window.born),born,'the clip keeps playing while labeling');await p.screenshot({path:process.env.SHOTS+'/pc.png'});
+    const from=(await p.locator('#stage iframe').getAttribute('src'));await p.click('#keep');await settle(p);assert.notEqual(await p.locator('#stage iframe').getAttribute('src'),from,'next clip loads');assert.match(await p.locator('#stage iframe').getAttribute('src'),/instagram\.com\/reel\/BBBBBB1\/embed/);
+    await p.click('#next');await p.waitForSelector('#full');await p.fill('#full','https://www.facebook.com/share/r/CCCC1/');await p.click('#usefull');assert.match(await p.textContent('#fullerr'),/not a full/);await p.fill('#full','https://www.facebook.com/reel/123456789012/?x=1');await p.click('#usefull');await p.waitForSelector('#stage iframe');assert.match(decodeURIComponent(await p.locator('#stage iframe').getAttribute('src')),/plugins\/video\.php.*facebook\.com\/reel\/123456789012\//);await settle(p);
+    await p.click('#next');assert.match(await p.locator('#stage .tile').innerText(),/own window/);assert.ok(await p.locator('[data-lab=train]').isVisible());
+    // phone sees it, both edit, one question asked
+    const q=await device(PH);await q.goto(base);await q.fill('#em','owner@example.com');await q.fill('#pw','long enough pw');await q.click('#signin');await q.waitForSelector('nav button');await nav(q,'rolodex');assert.match(await q.locator('.card').innerText(),/Coach <X>[\s\S]*Hips first/);
+    await q.locator('.card [data-edit]').first().click();await nav(p,'rolodex');await p.locator('.card [data-edit]').first().click();
+    await q.fill('#take','Phone words');await q.click('#keep');await settle(q);await p.fill('#take','PC words');await p.click('h1');await p.waitForSelector('#ask[open]');await p.click('#ask-mine');await settle(p);await q.evaluate(()=>dispatchEvent(new Event('online')));await settle(q);await nav(q,'rolodex');assert.match(await q.locator('.card').innerText(),/PC words/);
+    assert.equal(await q.evaluate(()=>document.documentElement.scrollWidth),390);await nav(q,'watch');await rest(400);assert.equal(await q.evaluate(()=>document.documentElement.scrollWidth),390);await q.screenshot({path:process.env.SHOTS+'/phone.png'});
+    // no signal
+    await nav(p,'sort');off=true;await p.locator('[data-tick]').first().check();await p.click('[data-arm=scripture]');await p.click('#label');await p.waitForSelector('#net:not([hidden])');assert.match(await p.textContent('#net'),/Not saved yet/);off=false;await p.evaluate(()=>dispatchEvent(new Event('online')));await settle(p);assert.equal(await sql(`select count(*) from cliphub.docs where kind='clips' and data->'concepts' ? 'scripture'`),'1');
+    await p.click('#tundo');await settle(p);assert.equal(await sql(`select count(*) from cliphub.docs where kind='clips' and data->'concepts' ? 'scripture'`),'0','undo');
+    // community
+    await nav(p,'rolodex');await p.locator('[data-share]').first().click();await settle(p);await nav(p,'community');await p.waitForSelector('.post');await p.click('#invite');const link=await p.inputValue('#out');await p.click('#dlg [data-close]');
+    const g=await device(PH);await g.goto(link);await g.fill('#nm','Bea');await g.fill('#em','bea@example.com');await g.fill('#pw','another long pw');await g.check('#adult');await g.click('#join');await g.waitForSelector('#drop');await settle(g);
+    await nav(g,'rolodex');assert.match(await g.innerText('#main'),/No cards yet/);await nav(g,'community');await g.waitForSelector('.post');const t=await g.innerText('#main');assert.match(t,/Coach <X>[\s\S]*PC words[\s\S]*Train, Teach[\s\S]*Owner/);assert.ok(!/PRIVATE NOTE/.test(await g.content()),'notes never reach another member');assert.equal(await g.locator('#invite').count(),0);
+    await g.click('[data-play]');await g.waitForSelector('.post iframe');assert.equal(await g.evaluate(()=>document.documentElement.scrollWidth),390);await g.screenshot({path:process.env.SHOTS+'/community.png',fullPage:true});
+    await g.click('[data-report]');await g.fill('#rw','test');await g.click('#sendrep');await settle(g);
+    const n=await device(PH);await n.goto(link);await n.fill('#nm','Cy');await n.fill('#em','cy@example.com');await n.fill('#pw','another long pw');await n.check('#adult');await n.click('#join');await n.waitForFunction(()=>/already used/.test(document.querySelector('.err')?.textContent));
+    await nav(p,'sort');await nav(p,'community');await p.waitForFunction(()=>/Bea[\s\S]*reported a clip: test/.test(document.querySelector('#main').innerText));await p.screenshot({path:process.env.SHOTS+'/owner.png',fullPage:true});
+    const [dl]=await Promise.all([p.waitForEvent('download'),p.click('#backup')]);const bk=JSON.parse(fs.readFileSync(await dl.path()));assert.equal(bk.clips.length,4);assert.ok(bk.clips.some(c=>c.notes==='PRIVATE NOTE'&&c.creatorName==='Coach <X>'));
+    await p.locator('[data-down]').last().click();await p.waitForFunction(()=>/shelf is empty/.test(document.querySelector('#main').innerText));
+    await p.locator('[data-member]').click();await p.waitForFunction(()=>/removed/.test(document.querySelector('#main').innerText));await g.reload();await g.waitForFunction(()=>/not in the hub|One last step/.test(document.querySelector('#main').innerText));
+    await p.click('#out-btn');await p.waitForSelector('#signin');await p.reload();await p.waitForSelector('#signin');assert.deepEqual(errors,[]);console.log('Site checks passed');
+  }catch(e){for(const c of b.contexts())for(const [i,p] of c.pages().entries())await p.screenshot({path:process.env.SHOTS+'/fail'+b.contexts().indexOf(c)+'.png'}).catch(()=>{});console.log('page errors',errors);throw e}finally{await b.close();srv.close()}
+})().catch(e=>{console.error(e);process.exit(1)});
