@@ -9,4 +9,4 @@
 - [x] 7. Move the saved clips over and match every one
 - [ ] 8. Real use: label 10 clips and invite one person
 
-Stages 3 to 5 pass with stand-in players. Real videos have not been seen playing yet.
+YouTube and a Facebook reel with its full address have played for real on the site. Instagram has not been confirmed yet. Facebook share links need the full address first.
