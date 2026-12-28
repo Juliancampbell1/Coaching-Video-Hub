@@ -5,7 +5,7 @@
 <meta name="description" content="Clip hub: watch, label and credit the clips you save.">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src https://quombpycynkfzwhhwqbh.supabase.co; frame-src https://www.youtube-nocookie.com https://www.instagram.com https://www.facebook.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src https://quombpycynkfzwhhwqbh.supabase.co https://graph.threads.com; frame-src https://www.youtube-nocookie.com https://www.instagram.com https://www.facebook.com https://www.threads.com; base-uri 'none'; form-action 'none'">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#0b0b0c;--card:#19191c;--ink:#f5f1e6;--mut:#b5ad9b;--line:#38342b;--ac:#d8b04a;--on:#14110a;--nav:68px}
@@ -33,6 +33,7 @@ input[type=text],input[type=url],textarea{width:100%;min-height:46px;font-size:1
 .chips button[aria-pressed=true],.big button[aria-pressed=true]{background:var(--ac);color:var(--on);border-color:var(--ac);font-weight:600}
 .big{display:grid;grid-template-columns:repeat(auto-fit,minmax(98px,1fr));gap:8px}
 .big button{min-height:52px;padding:4px;border-radius:12px;border:1px solid var(--ac);background:none;font:600 17px/1.1 Oswald,sans-serif;overflow-wrap:anywhere}
+.big small{display:block;font:400 12px/1.3 Inter,sans-serif;opacity:.8;margin-top:2px}select{width:100%;min-height:46px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:10px 12px}
 .big .plus{border-style:dashed;color:var(--ac)}.dock .big{max-height:178px;overflow-y:auto;padding:3px}
 .pick{display:grid;gap:8px}.pick label{display:flex;gap:10px;align-items:center;margin:0;min-height:48px;font-size:16px;font-weight:400}.pick input{width:22px;height:22px;flex:none;accent-color:var(--ac)}
 .head{margin-bottom:16px}
@@ -61,6 +62,7 @@ nav button[aria-current=page]{color:var(--ac);border-top-color:var(--ac)}nav but
 .under{text-align:center}.under a{display:inline-block;padding:10px}
 input[type=email],input[type=password]{width:100%;min-height:46px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px}
 @media(max-width:420px){nav button{font-size:12px}}@media(max-width:350px){nav button{font-size:11px}}
+.org{margin-top:8px;text-align:left}.org.in{margin-left:24px;width:calc(100% - 24px)}[hidden]{display:none!important}
 .door{max-width:420px;margin:6vh auto 0}.err{color:#ffb4a6;margin-top:10px}
 #net{position:fixed;inset:0 0 auto;z-index:8;background:#5a2b20;color:#fff;text-align:center;padding:8px 12px;font-size:14px;font-weight:600}
 .post{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:8px;overflow-wrap:anywhere}
@@ -201,27 +203,38 @@ setInterval(peek,20000);addEventListener('online',peek);document.addEventListene
 /* ---- players: always the platform's own ---- */
 const fbFull=u=>{try{const x=new URL(u);if(!/(^|\.)facebook\.com$/.test(x.hostname))return null;const m=x.pathname.match(/^\/reel\/(\d+)/)||x.pathname.match(/\/videos\/(?:[^/]+\/)?(\d+)/),v=m?m[1]:/^\/watch/.test(x.pathname)&&/^\d+$/.test(x.searchParams.get('v'))&&x.searchParams.get('v');return v?'https://www.facebook.com/reel/'+v+'/':null}catch(e){return null}};
 const short=c=>c.app==='Facebook'&&!fbFull(c.full||c.url),waits=()=>clips().filter(c=>short(c)&&pileOf(c)!=='aside');
+// Threads: the post's own code, straight from its address. A short link is looked up with Threads' official embed service when its card opens.
+const thCode=u=>(/^https:\/\/(www\.)?threads\.(com|net)\//.test(u)&&u.match(/\/(?:t|post)\/([\w-]+)/)||[])[1]||null,isTh=c=>c.app==='Threads',tried=new Set();
+async function findPost(c){
+ if(tried.has(c.id))return;tried.add(c.id);let code;
+ try{const q=await fetch('https://graph.threads.com/v1.0/oembed?url='+encodeURIComponent(c.url),{credentials:'omit',referrerPolicy:'no-referrer'});code=q.ok&&String((await q.json()).html).match(/threads\.(?:com|net)\/(?:t|@[\w.]+\/post)\/([\w-]+)/)?.[1]}catch(e){tried.delete(c.id)}
+ const now=clips().find(x=>x.id===c.id),here=()=>S.tab==='watch'&&S.cur===c.id;
+ if(code&&now){patch(now,{url:'https://www.threads.com/t/'+code});if(here())stage(clips().find(x=>x.id===c.id))}
+ else if(here()&&$('finding'))$('finding').textContent='This post opens in its own window. Your labels stay right here.'}
+addEventListener('message',e=>{if(e.origin!=='https://www.threads.com')return;const f=[...document.querySelectorAll('iframe')].find(x=>x.contentWindow===e.source);let h=e.data;try{if(typeof h==='string')h=JSON.parse(h)}catch(_){}h=Math.ceil(+(h?.height??h));if(f&&h>120)f.height=Math.min(h,1600)});
 function player(c,room){
   const w=Math.round(Math.max(220,Math.min(room,400,(innerWidth>=760?innerHeight-150:innerHeight*.56)*9/16))),tall=Math.round(w*16/9);let m,src,h=tall,wide=w;
   if(c.app==='YouTube'&&(m=c.url.match(/(?:shorts\/|[?&]v=)([\w-]{6,})/))){src='https://www.youtube-nocookie.com/embed/'+m[1]+'?playsinline=1&rel=0';if(!/shorts/.test(c.url)){wide=Math.round(Math.min(room,560));h=Math.round(wide*9/16)}}
   else if(c.app==='Instagram'&&(m=c.url.match(/\/(reels?|p|tv)\/([\w-]+)/))){src=`https://www.instagram.com/${m[1]==='p'?'p':'reel'}/${m[2]}/embed/`;wide=Math.max(w,Math.min(room,326));h=Math.round(wide*16/9)+110}
   else if(c.app==='Facebook'&&(m=fbFull(c.full||c.url)))src=`https://www.facebook.com/plugins/video.php?show_text=false&width=${w}&height=${tall}&href=${encodeURIComponent(m)}`;
+  else if(isTh(c)&&(m=thCode(c.url))){src='https://www.threads.com/t/'+m+'/embed/?theme=dark';wide=Math.round(Math.min(room,innerWidth>=760?440:560));h=Math.max(tall,460)}
   return src?`<iframe src="${esc(src)}" width="${wide}" height="${h}" title="${esc(c.app)} clip" allow="autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`:'';
 }
 let onStage='';
 function stage(c){
-  const el=$('stage'),k=c?c.id+'|'+(c.full||''):'';el.hidden=!c;$('wrap').classList.toggle('on',!!c);if(k===onStage)return;onStage=k;if(!c)return el.innerHTML='';
+  const el=$('stage'),k=c?c.id+'|'+(c.full||'')+'|'+(isTh(c)&&thCode(c.url)||''):'';el.hidden=!c;$('wrap').classList.toggle('on',!!c);if(k===onStage)return;onStage=k;if(!c)return el.innerHTML='';
   const p=player(c,el.clientWidth-(innerWidth>=760?16:32));
   el.innerHTML=p?p+`<p class="under sm mut">Will not play? ${go(c).replace(/>Watch on [^<]*</,'>Open original<')}</p>`
-   :`<div class="tile"><span>Saved ${day(c.savedAt)}</span><strong>${esc(c.app)}</strong><span class="sm">${c.app==='Facebook'?'Facebook needs this clip\'s full address before it can play here.':'This app\'s clips open in their own window. Your labels stay right here.'}</span>${go(c)}</div>`
+   :`<div class="tile"><span>Saved ${day(c.savedAt)}</span><strong>${esc(c.app)}</strong><span class="sm" id="finding">${isTh(c)&&!tried.has(c.id)?'Getting the post…':c.app==='Facebook'?'Facebook needs this clip\'s full address before it can play here.':'This app\'s clips open in their own window. Your labels stay right here.'}</span>${go(c)}</div>`
    +(short(c)?`<div><label for="full">Full address</label><p class="mut sm">Open the clip, copy the address from the top of your browser, and paste it here. It plays as soon as you paste.</p><div class="line" style="margin-top:8px"><input class="grow" style="width:auto" type="url" id="full" placeholder="https://www.facebook.com/reel/..."><button class="btn gold" id="usefull">Play here</button></div><p class="err sm" id="fullerr" role="status"></p></div>`:'');
+  if(!p&&isTh(c))findPost(c);
 }
 let tt,undo;
 function say(msg,u){$('tmsg').textContent=msg;undo=u;$('tundo').hidden=!u;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,u?7000:4000)}
 /* ---- pieces ---- */
 const day=t=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'});
 const go=(c,cls='')=>/^https:\/\//.test(c.url)?`<a ${cls} href="${esc(c.url)}" data-open="${esc(c.id)}" target="_blank" rel="noopener noreferrer">Watch on ${esc(c.app)}</a>`:esc(c.app);
-const big=(sel,k)=>`<div class="big">${tops().map(t=>`<button data-${k}="${esc(t.id)}" aria-pressed="${sel.includes(t.id)}">${esc(t.name)}</button>`).join('')}<button id="newb" class="plus">+ New</button></div>`;
+const big=(sel,k)=>`<div class="big">${tops().map(t=>`<button data-${k}="${esc(t.id)}" aria-pressed="${sel.includes(t.id)}">${esc(t.name)}${subs(t.id).length?`<small>${subs(t.id).length} inside</small>`:''}</button>`).join('')}<button id="newb" class="plus">+ New</button></div>`;
 const count=()=>{const n={sort:0,credit:0,aside:0,filed:0};clips().forEach(c=>n[pileOf(c)]++);return n};
 const queue=()=>clips().filter(c=>!c.aside&&!(pileOf(c)==='filed'&&(c.take||fun(labs(c))))).sort((a,b)=>short(a)-short(b)||(labs(b).length>0)-(labs(a).length>0));
 /* ---- screens ---- */
@@ -243,8 +256,8 @@ watch:()=>{const Q=queue();let c=clips().find(x=>x.id===S.cur);if(!c){c=Q[0];S.d
  if(S.cur!==c.id||!S.draft){S.cur=c.id;S.draft={by:maker(c)?.name||S.credit[c.id]||'',take:c.take||'',use:c.use||'',notes:c.notes||'',lab:labs(c)};S.draft.src=face(c)}else fresh(c);stage(c);const d=S.draft,open=tops().filter(t=>d.lab.includes(t.id)&&subs(t.id).length),i=Q.findIndex(x=>x.id===c.id);
  return`<div class="head"><h1>Watch</h1><p class="mut">${i<0?'Filed. Change anything you like.':Q.length+(Q.length===1?' clip still needs':' clips still need')+' a creator, a concept or a takeaway.'}</p><p class="mut sm keys">Keyboard: 1 to ${Math.min(9,tops().length)} picks what it is for, S saves, N skips. Ctrl and Enter saves while you type.</p></div>
  <div><label for="by">Who made it?${fun(d.lab)?' Optional for this one':''}</label><input type="text" id="by" list="people" autocomplete="off" placeholder="Creator name or @handle" value="${esc(d.by)}">
- <div class="lab">What is it for? Pick all that fit</div>${big(d.lab,'lab')}
- ${open.map(t=>`<div class="lab">${esc(t.name)}, more exactly</div><div class="chips">${subs(t.id).map(s=>`<button data-lab="${esc(s.id)}" aria-pressed="${d.lab.includes(s.id)}">${esc(s.name)}</button>`).join('')}</div>`).join('')}
+ <div class="lab">What is it for? Pick all that fit</div>${big(d.lab,'lab')}<button class="btn bare" id="org">Organize buttons</button>
+ ${open.map(t=>`<div class="lab">${esc(t.name)}, more exactly</div><div class="chips">${subs(t.id).map(s=>`<button data-lab="${esc(s.id)}" aria-pressed="${d.lab.includes(s.id)}">${esc(s.name)}</button>`).join('')}<button data-newin="${esc(t.id)}">+ New</button></div>`).join('')}
  <label for="take">${fun(d.lab)?'Note, optional':'What will you take from it?'}</label><textarea id="take" rows="2" placeholder="One line for future you">${esc(d.take)}</textarea>
  <label for="use">What could you use it for? Optional</label><input type="text" id="use" autocomplete="off" placeholder="A talk, a client, a class, a post, a journal entry" value="${esc(d.use)}">
  <label for="notes">Notes, optional</label><textarea id="notes" rows="7" placeholder="Quotes, verses, questions, ideas to build on">${esc(d.notes)}</textarea><p class="mut sm" style="margin-top:4px">Your writing saves when you tap out of the box.</p>
@@ -311,11 +324,19 @@ async function knock(f){if(S.busy)return;const g=i=>$(i)?.value??'',v={em:g('em'
 const enter=async(name)=>{if(name){try{await rpc('hub_join',{p_code:invite(),p_name:name,p_adult:true})}catch(e){if(e.off)throw e;if(e.message==='bad_invite')box.set('invite',null);return door('finish',why(e))}box.set('invite',null)}await open()};
 function signOut(){const t=ses?.a;keepSes(null);if(t)call('/auth/v1/logout?scope=local',{},t).catch(()=>{});location.replace(HOME)}
 /* ---- dialogs ---- */
-function splitDlg(id){const t=all('concepts').get(id);if(!t)return;const have=subs(id),kind=k=>`<label><input type="radio" name="kind" id="kind-${k?'me':'learn'}" data-kind="${k?1:''}" ${!!t.personal===k?'checked':''}>${k?'Just for me: no creator or takeaway needed':'Learning: needs a creator and a takeaway'}</label>`,ideas=(IDEAS[id]||[]).filter(n=>!have.some(s=>s.name.toLowerCase()===n.toLowerCase()));
- $('dlg').innerHTML=`<h2>Edit ${esc(t.name)}</h2><label for="tn">Button name</label><input type="text" id="tn" data-ren="${esc(id)}" maxlength="24" value="${esc(t.name)}"><div class="pick" style="margin:10px 0 18px">${kind(false)}${kind(true)}</div><h2>Break it down</h2><p class="mut sm">Clips stay under ${esc(t.name)}. Smaller concepts are extra detail you add on each clip's card.</p>${have.map(s=>`<div class="line" style="margin-top:8px"><input class="grow" style="width:auto" type="text" data-ren="${esc(s.id)}" aria-label="Concept name" maxlength="40" value="${esc(s.name)}"><button class="btn" data-rm="${esc(s.id)}">Remove</button></div>`).join('')}
+function orgDlg(){$('dlg').innerHTML=`<h2>Organize buttons</h2><p class="mut sm">Tap one to rename it, put it inside another, or add more inside it.</p>${tops().map(t=>`<button class="btn wide org" data-split="${esc(t.id)}">${esc(t.name)}</button>${subs(t.id).map(x=>`<button class="btn wide org in" data-split="${esc(x.id)}">${esc(x.name)}</button>`).join('')}`).join('')}<button class="btn gold wide" data-close style="margin-top:16px">Done</button>`;delete $('dlg').dataset.id;if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0}
+const inside=(id,cur)=>`<select id="${id}"><option value="">Nothing, it stands on its own</option>${tops().filter(t=>t.id!==$('dlg').dataset.id).map(t=>`<option value="${esc(t.id)}" ${t.id===cur?'selected':''}>${esc(t.name)}</option>`).join('')}</select>`;
+// Moving a button inside another also puts the outer label on its clips, so nothing drops out of sight.
+function moveIn(id,p){const all2=all('concepts'),k=all2.get(id),old=[['concepts',id,k]];if(!k||(k.parent||'')===p||p===id||p&&subs(id).length)return;
+ if(p)clips().forEach(c=>{if(labs(c).includes(id)&&!labs(c).includes(p)){old.push(['clips',c.id,strip(c)]);patch(c,{concepts:[p,...labs(c)]})}});
+ const mates=p?subs(p):tops();save('concepts',id,{...k,parent:p||null,order:Math.max(0,...mates.map(x=>x.order||0))+1});
+ S.arm=S.arm.filter(i=>i!==id);if(p&&S.draft?.lab.includes(id)&&!S.draft.lab.includes(p))S.draft.lab.unshift(p);
+ say(p?k.name+' is now inside '+all2.get(p).name+'.':k.name+' stands on its own now.',()=>{old.forEach(x=>save(...x));draw()});orgDlg();draw()}
+function splitDlg(id){$('dlg').dataset.id=id;const t=all('concepts').get(id);if(!t)return;const have=subs(id),kind=k=>`<label><input type="radio" name="kind" id="kind-${k?'me':'learn'}" data-kind="${k?1:''}" ${!!t.personal===k?'checked':''}>${k?'Just for me: no creator or takeaway needed':'Learning: needs a creator and a takeaway'}</label>`,ideas=(IDEAS[id]||[]).filter(n=>!have.some(s=>s.name.toLowerCase()===n.toLowerCase()));
+ $('dlg').innerHTML=`<h2>Edit ${esc(t.name)}</h2><label for="tn">Button name</label><input type="text" id="tn" data-ren="${esc(id)}" maxlength="24" value="${esc(t.name)}"><div class="pick" style="margin:10px 0 18px">${t.parent?'':kind(false)+kind(true)}</div><h2>Put it inside another button</h2>${have.length?'<p class="mut sm">This one has buttons inside it, so it stays on its own.</p>':`<label for="into" class="sm">Inside</label>${inside('into',t.parent)}`}<div ${t.parent?'hidden':''} style="margin-top:22px"><h2>What goes inside it</h2><p class="mut sm">Clips stay under ${esc(t.name)}. Smaller concepts are extra detail you add on each clip's card.</p>${have.map(s=>`<div class="line" style="margin-top:8px"><input class="grow" style="width:auto" type="text" data-ren="${esc(s.id)}" aria-label="Concept name" maxlength="40" value="${esc(s.name)}"><button class="btn" data-rm="${esc(s.id)}">Remove</button></div>`).join('')}
  ${ideas.length?`<div class="lab">Ideas to start with</div><div class="chips">${ideas.map(n=>`<button data-idea="${esc(n)}">Add ${esc(n)}</button>`).join('')}</div>`:''}
- <label for="newc">Add your own</label><div class="line"><input class="grow" style="width:auto" type="text" id="newc" maxlength="40"><button class="btn gold" id="addc">Add</button></div><button class="btn wide" data-close style="margin-top:16px">Done</button><button class="btn bare wide" id="rmtop">Remove this button</button>`;$('dlg').dataset.id=id;if(!$('dlg').open)$('dlg').showModal()}
-function newDlg(){$('dlg').innerHTML=`<h2>New button</h2><label for="nb">What should it say?</label><input type="text" id="nb" maxlength="24" autocomplete="off" placeholder="Like Cooking or Parenting"><div class="pick" style="margin-top:12px"><label><input type="radio" name="nk" id="nk-learn" checked>Learning: needs a creator and a takeaway</label><label><input type="radio" name="nk" id="nk-me">Just for me: no creator or takeaway needed</label></div><p class="sm" id="nerr" role="status"></p><div class="line" style="margin-top:14px"><button class="btn gold grow" id="mkb">Add button</button><button class="btn" data-close>Cancel</button></div>`;$('dlg').showModal();$('nb').focus()}
+ <label for="newc">Add your own</label><div class="line"><input class="grow" style="width:auto" type="text" id="newc" maxlength="40"><button class="btn gold" id="addc">Add</button></div></div><button class="btn wide" id="allb" style="margin-top:16px">All buttons</button><button class="btn wide" data-close style="margin-top:16px">Done</button><button class="btn bare wide" id="rmtop">Remove this button</button>`;$('dlg').dataset.id=id;if(!$('dlg').open)$('dlg').showModal()}
+function newDlg(p=''){delete $('dlg').dataset.id;$('dlg').innerHTML=`<h2>New button</h2><label for="nb">What should it say?</label><input type="text" id="nb" maxlength="24" autocomplete="off" placeholder="Like Cooking or Parenting"><label for="nin">Put it inside</label>${inside('nin',p)}<div class="pick" style="margin-top:12px" id="nkind" ${p?'hidden':''}><label><input type="radio" name="nk" id="nk-learn" checked>Learning: needs a creator and a takeaway</label><label><input type="radio" name="nk" id="nk-me">Just for me: no creator or takeaway needed</label></div><p class="sm" id="nerr" role="status"></p><div class="line" style="margin-top:14px"><button class="btn gold grow" id="mkb">Add button</button><button class="btn" data-close>Cancel</button></div>`;$('dlg').showModal();$('nb').focus()}
 function addSub(n){n=n.trim();const p=$('dlg').dataset.id;if(!n||subs(p).some(s=>s.name.toLowerCase()===n.toLowerCase()))return;save('concepts','s-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),{name:n,parent:p,order:subs(p).length+1});splitDlg(p);draw()}
 function whoDlg(id){const p=all('creators').get(id);if(!p)return;$('dlg').innerHTML=`<h2>Edit creator</h2><label for="wn">Name or @handle</label><input type="text" id="wn" value="${esc(p.name)}"><label for="wl">Link to their page</label><input type="url" id="wl" placeholder="https://" value="${esc(p.link)}"><p class="sm" id="werr" role="status" style="margin-top:6px"></p><div class="line" style="margin-top:14px"><button class="btn gold grow" id="wsave">Save</button><button class="btn" data-close>Cancel</button></div>`;$('dlg').dataset.id=id;$('dlg').showModal()}
 /* ---- actions ---- */
@@ -351,7 +372,7 @@ const act={
  leave(){$('dlg').innerHTML=`<h2>Delete your hub?</h2><p style="margin-top:8px">This deletes your clips, labels, notes and anything you shared. It cannot be undone. Download your clips first if you want a copy.</p><div class="line" style="margin-top:14px"><button class="btn gold grow" data-close>Keep my hub</button><button class="btn" id="leave-yes">Delete it</button></div>`;$('dlg').showModal()},
  async 'leave-yes'(){try{await rpc('hub_leave',{});signOut()}catch(e){say('That did not work. Try again.')}},
  async sendrep(){const id=$('dlg').dataset.id;try{await rpc('hub_report',{p_share:id,p_why:$('rw').value.trim()});$('dlg').close();say('Reported. Thank you.');loadShelf()}catch(e){$('rerr').textContent='That did not send. Try again.'}},
- add(){const L=findLinks($('drop').value),have=all('clips');let n=0,dup=0,bad=0;L.forEach((r,i)=>{const c=cleanLink(r);if(!c)return bad++;const f=c.app==='Facebook'&&fbFull(c.url);if(have.has(c.id)||f&&[...have.values()].some(x=>x.app==='Facebook'&&fbFull(x.full||x.url)===f))return dup++;const d={url:c.url,app:c.app,savedAt:Date.now()-i,concepts:[],creator:null,take:'',aside:false,opened:false};have.set(c.id,d);save('clips',c.id,d);n++});
+ add(){const L=findLinks($('drop').value),have=all('clips');let n=0,dup=0,bad=0;L.forEach((r,i)=>{const c=cleanLink(r);if(!c)return bad++;const f=c.app==='Facebook'&&fbFull(c.url),th=isTh(c)&&thCode(c.url);if(have.has(c.id)||f&&[...have.values()].some(x=>x.app==='Facebook'&&fbFull(x.full||x.url)===f)||th&&[...have.values()].some(x=>thCode(x.url)===th))return dup++;const d={url:c.url,app:c.app,savedAt:Date.now()-i,concepts:[],creator:null,take:'',aside:false,opened:false};have.set(c.id,d);save('clips',c.id,d);n++});
   S.said=!L.length?'No links found in that. Copy a video link and paste it here.':(n?`Added ${plural(n)}.`:'Nothing new.')+(dup?` ${dup} already in your hub.`:'')+(bad?` ${bad} could not be read.`:'');if(L.length)S.drop='';draw()},
  tickAll(){const L=clips().filter(c=>pileOf(c)===S.pile).map(c=>c.id);S.sel=S.sel.length===L.length?[]:L;draw()},
  label(){const L=picked(),a=[...S.arm];S.sel=[];S.arm=[];change(L,c=>({concepts:[...new Set([...labs(c),...a])]}),`Labeled ${plural(L.length)}.`);draw()},
@@ -368,9 +389,11 @@ const act={
   const box=()=>{$('dlg').innerHTML=`<h2>Copy these notes</h2><textarea id="out" rows="12" readonly aria-label="Notes" style="margin-top:12px">${esc(txt)}</textarea><button class="btn wide" data-close style="margin-top:12px">Done</button>`;$('dlg').showModal();$('out').select()};
   if(navigator.clipboard?.writeText)navigator.clipboard.writeText(txt).then(()=>say('Copied '+plural(g.list.length)+' with creators and links.'),box);else box()},
  newb(){newDlg()},
- mkb(){const n=$('nb').value.trim();if(!n)return $('nerr').textContent='Give the button a name.';const old=tops().find(t=>t.name.toLowerCase()===n.toLowerCase()),id=old?old.id:'k-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  if(!old)save('concepts',id,{name:n,parent:null,order:Math.max(0,...tops().map(t=>t.order||0))+1,personal:$('nk-me').checked});
-  $('dlg').close();if(S.tab==='watch'&&S.draft){if(!S.draft.lab.includes(id))S.draft.lab.push(id)}else if(!S.arm.includes(id))S.arm.push(id);say(old?'You already have that button, so it is picked for you.':'Added '+n+'. It is picked for you.');draw()},
+ org(){orgDlg()},allb(){orgDlg()},
+ mkb(){const n=$('nb').value.trim(),p=$('nin').value;if(!n)return $('nerr').textContent='Give the button a name.';const old=(p?subs(p):tops()).find(t=>t.name.toLowerCase()===n.toLowerCase()),id=old?old.id:'k-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),pn=p&&all('concepts').get(p).name;
+  if(!old)save('concepts',id,{name:n,parent:p||null,order:Math.max(0,...(p?subs(p):tops()).map(t=>t.order||0))+1,personal:!p&&$('nk-me').checked});
+  $('dlg').close();const into=S.tab==='watch'&&S.draft?S.draft.lab:S.arm;for(const i of S.tab==='watch'?[p,id]:[p||id])if(i&&!into.includes(i))into.push(i);
+  say(old?'You already have that button, so it is picked for you.':p?`Added ${n} inside ${pn}.`:'Added '+n+'. It is picked for you.');draw()},
  rmtop(){const id=$('dlg').dataset.id,L=[id,...subs(id).map(x=>x.id)].map(i=>[i,all('concepts').get(i)]);L.forEach(([i])=>save('concepts',i,null));S.arm=S.arm.filter(i=>i!==id);S.at=0;$('dlg').close();say('Removed '+L[0][1].name+'. Clips with no other label are back in To sort.',()=>{L.forEach(([i,d])=>save('concepts',i,d));draw()});draw()},
  addc(){addSub($('newc').value);$('newc').focus()},
  wsave(){const id=$('dlg').dataset.id,p=all('creators').get(id),n=$('wn').value.trim(),l=$('wl').value.trim();if(!n)return $('werr').textContent='A creator needs a name.';if(l&&!/^https:\/\/\S+\.\S+/.test(l))return $('werr').textContent='Start the link with https://';save('creators',id,{...p,name:n,link:l});$('dlg').close();draw()}
@@ -393,6 +416,7 @@ document.addEventListener('click',e=>{
  else if(d.by){S.by=d.by;S.at=0;draw()}
  else if(d.at){S.at=+d.at;flip()}
  else if(d.split)splitDlg(d.split);else if(d.who)whoDlg(d.who);
+ else if(d.newin)newDlg(d.newin);
  else if(d.idea)addSub(d.idea);
  else if(d.rm){save('concepts',d.rm,null);splitDlg($('dlg').dataset.id);draw()}
  else if('close'in d){$('dlg').close();draw()}
@@ -400,6 +424,8 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='drop')S.drop=t.value;else if(t.id==='full'){if(fbFull(t.value.trim()))act.usefull()}else if(t.dataset.addr){const f=fbFull(t.value.trim()),c=clips().find(x=>x.id===t.dataset.addr);if(f&&c){t.blur();t.value='';swap(c,f)}}else if(t.id==='by')S.draft.by=t.value;else if(['take','use','notes'].includes(t.id))S.draft[t.id]=t.value;else if(t.dataset.credit)S.credit[t.dataset.credit]=t.value;else if(t.id==='q'){S.q=t.value;$('res').innerHTML=results(clips().filter(c=>pileOf(c)==='filed'))}else if(t.dataset.tick){S.sel=tog(S.sel,t.dataset.tick);draw()}});
 document.addEventListener('change',e=>{
  if(['take','use','notes'].includes(e.target.id)&&S.tab==='watch'){const c=clips().find(x=>x.id===S.cur),k=e.target.id,v=e.target.value.trim();if(c&&v!==(c[k]||''))patch(c,{[k]:v});return}
+ if(e.target.id==='into')return moveIn($('dlg').dataset.id,e.target.value);
+ if(e.target.id==='nin'){$('nkind').hidden=!!e.target.value;return}
  if('kind' in e.target.dataset){const t=$('dlg').dataset.id;save('concepts',t,{...all('concepts').get(t),personal:!!e.target.dataset.kind});draw();return}
  const i=e.target.dataset.ren;if(i&&e.target.value.trim()){save('concepts',i,{...all('concepts').get(i),name:e.target.value.trim()});draw()}});
 document.addEventListener('keydown',e=>{
