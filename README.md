@@ -6,8 +6,7 @@ A free place to watch, label and credit the coaching clips you save. The clip pl
 | --- | --- |
 | `docs/index.html` | The site. One file, served by GitHub Pages from `/docs` |
 | `supabase/001_hub.sql` | Storage and the rules about who can see what |
-| `index.html` | The earlier hub that runs inside Claude, kept until everything has moved |
-| `test/` | Checks for both, using made-up clips and people |
+| `test/` | Checks, using made-up clips and people |
 
 ## Privacy
 
@@ -15,6 +14,5 @@ Saved links, notes and names never belong in this repo. They live in Supabase be
 
 ## Checks
 
-- `node test/flow.test.js` walks the earlier hub.
 - `supabase/test.sql` checks the rules and undoes itself. Run it with `psql` on a throwaway database.
 - `node test/site.test.js` walks the site against the same kind of database. Set `PGHOST`, `PGPORT` and `SHOTS` (a folder for screenshots).
