@@ -61,6 +61,7 @@ nav button[aria-current=page]{color:var(--ac);border-top-color:var(--ac)}nav but
 .under{text-align:center}.under a{display:inline-block;padding:10px}
 input[type=email],input[type=password]{width:100%;min-height:46px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px}
 @media(max-width:420px){nav button{font-size:12px}}@media(max-width:350px){nav button{font-size:11px}}
+.how{margin-top:14px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--card)}.how p{margin-top:10px}.link{background:none;border:0;padding:0;color:var(--ac);text-decoration:underline;font:inherit}
 .door{max-width:420px;margin:6vh auto 0}.err{color:#ffb4a6;margin-top:10px}
 #net{position:fixed;inset:0 0 auto;z-index:8;background:#5a2b20;color:#fff;text-align:center;padding:8px 12px;font-size:14px;font-weight:600}
 .post{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:8px;overflow-wrap:anywhere}
@@ -200,6 +201,9 @@ const peek=()=>{if(phase==='ok'&&!document.hidden)pull().then(()=>{if(!waiting()
 setInterval(peek,20000);addEventListener('online',peek);document.addEventListener('visibilitychange',peek);
 /* ---- players: always the platform's own ---- */
 const fbFull=u=>{try{const x=new URL(u);if(!/(^|\.)facebook\.com$/.test(x.hostname))return null;const m=x.pathname.match(/^\/reel\/(\d+)/)||x.pathname.match(/\/videos\/(?:[^/]+\/)?(\d+)/),v=m?m[1]:/^\/watch/.test(x.pathname)&&/^\d+$/.test(x.searchParams.get('v'))&&x.searchParams.get('v');return v?'https://www.facebook.com/reel/'+v+'/':null}catch(e){return null}};
+const short=c=>c.app==='Facebook'&&!fbFull(c.full||c.url),waits=()=>clips().filter(c=>short(c)&&pileOf(c)!=='aside');
+// The bookmark runs in the person's own browser, on the clip they are looking at. It only carries that page's address here.
+const MARK="javascript:location.href='"+HOME+"#full='+encodeURIComponent(location.href)";
 function player(c,room){
   const w=Math.round(Math.max(220,Math.min(room,400,(innerWidth>=760?innerHeight-150:innerHeight*.56)*9/16))),tall=Math.round(w*16/9);let m,src,h=tall,wide=w;
   if(c.app==='YouTube'&&(m=c.url.match(/(?:shorts\/|[?&]v=)([\w-]{6,})/))){src='https://www.youtube-nocookie.com/embed/'+m[1]+'?playsinline=1&rel=0';if(!/shorts/.test(c.url)){wide=Math.round(Math.min(room,560));h=Math.round(wide*9/16)}}
@@ -213,7 +217,7 @@ function stage(c){
   const p=player(c,el.clientWidth-(innerWidth>=760?16:32));
   el.innerHTML=p?p+`<p class="under sm mut">Will not play? ${go(c).replace(/>Watch on [^<]*</,'>Open original<')}</p>`
    :`<div class="tile"><span>Saved ${day(c.savedAt)}</span><strong>${esc(c.app)}</strong><span class="sm">${c.app==='Facebook'?'Facebook needs this clip\'s full address before it can play here.':'This app\'s clips open in their own window. Your labels stay right here.'}</span>${go(c)}</div>`
-   +(c.app==='Facebook'?`<div><label for="full">Full address</label><p class="mut sm">Open the clip, copy the address from the top of your browser, and paste it here.</p><div class="line" style="margin-top:8px"><input class="grow" style="width:auto" type="url" id="full" placeholder="https://www.facebook.com/reel/..."><button class="btn gold" id="usefull">Play here</button></div><p class="err sm" id="fullerr" role="status"></p></div>`:'');
+   +(short(c)?`<div><label for="full">Full address</label><p class="mut sm">Open the clip, copy the address from the top of your browser, and paste it here. It plays as soon as you paste. <button class="link" data-tab="sort" data-pile="addr">See the one-click way</button></p><div class="line" style="margin-top:8px"><input class="grow" style="width:auto" type="url" id="full" placeholder="https://www.facebook.com/reel/..."><button class="btn gold" id="usefull">Play here</button></div><p class="err sm" id="fullerr" role="status"></p></div>`:'');
 }
 let tt,undo;
 function say(msg,u){$('tmsg').textContent=msg;undo=u;$('tundo').hidden=!u;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,u?7000:4000)}
@@ -222,17 +226,18 @@ const day=t=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeri
 const go=(c,cls='')=>/^https:\/\//.test(c.url)?`<a ${cls} href="${esc(c.url)}" data-open="${esc(c.id)}" target="_blank" rel="noopener noreferrer">Watch on ${esc(c.app)}</a>`:esc(c.app);
 const big=(sel,k)=>`<div class="big">${tops().map(t=>`<button data-${k}="${esc(t.id)}" aria-pressed="${sel.includes(t.id)}">${esc(t.name)}</button>`).join('')}<button id="newb" class="plus">+ New</button></div>`;
 const count=()=>{const n={sort:0,credit:0,aside:0,filed:0};clips().forEach(c=>n[pileOf(c)]++);return n};
-const queue=()=>clips().filter(c=>!c.aside&&!(pileOf(c)==='filed'&&(c.take||fun(labs(c))))).sort((a,b)=>(labs(b).length>0)-(labs(a).length>0));
+const queue=()=>clips().filter(c=>!c.aside&&!(pileOf(c)==='filed'&&(c.take||fun(labs(c))))).sort((a,b)=>short(a)-short(b)||(labs(b).length>0)-(labs(a).length>0));
 /* ---- screens ---- */
 const V={
 drop:()=>`<div class="head"><h1>Drop your links</h1><p class="mut">Paste as many as you like at once. Doubles are skipped.</p></div>
 <textarea id="drop" rows="8" aria-label="Video links" placeholder="Paste links here">${esc(S.drop)}</textarea>
 <button class="btn gold wide" id="add" style="margin-top:10px">Add links</button><p id="said" style="margin-top:12px" role="status">${esc(S.said)}</p>`,
-sort:()=>{const n=count(),L=clips().filter(c=>pileOf(c)===S.pile),ids=L.map(c=>c.id);S.sel=S.sel.filter(i=>ids.includes(i));const P=[['sort','To sort'],['credit','Needs credit'],['aside','Set aside']];
- let h=`<div class="head"><h1>Sort</h1><p class="mut">${{sort:'Opening a clip ticks it for you. Tick more, choose what they are for, and label them together.<span class="keys sm">Keyboard: 1 to '+Math.min(9,tops().length)+' chooses, S labels the ticked clips.</span>',credit:'These are labeled. Name who made each one and it goes in the Rolodex.',aside:'Links that are not coaching clips. They stay out of the way until you bring them back.'}[S.pile]}</p></div>
+sort:()=>{const n=count();if(S.pile==='addr'&&!waits().length)S.pile='sort';const L=S.pile==='addr'?waits():clips().filter(c=>pileOf(c)===S.pile),ids=L.map(c=>c.id);S.sel=S.sel.filter(i=>ids.includes(i));const P=[['sort','To sort'],['credit','Needs credit'],['aside','Set aside']],W=waits();if(W.length)P.splice(2,0,['addr','Needs address']);n.addr=W.length;
+ let h=`<div class="head"><h1>Sort</h1><p class="mut">${{sort:'Opening a clip ticks it for you. Tick more, choose what they are for, and label them together.<span class="keys sm">Keyboard: 1 to '+Math.min(9,tops().length)+' chooses, S labels the ticked clips.</span>',credit:'These are labeled. Name who made each one and it goes in the Rolodex.',addr:'Facebook only gave these a short link, so they cannot play here yet. Open each one once and send back its full address.',aside:'Links that are not coaching clips. They stay out of the way until you bring them back.'}[S.pile]}</p></div>
  <div class="chips">${P.map(([k,t])=>`<button data-pile="${k}" aria-pressed="${S.pile===k}">${t} ${n[k]}</button>`).join('')}</div>`;
  if(!L.length)return h+`<div class="empty"><h2>${{sort:'Nothing left to sort',credit:'Every labeled clip has its creator',aside:'Nothing set aside'}[S.pile]}</h2>${S.pile==='sort'?`<button class="btn gold" data-tab="${n.credit?'sort" data-pile="credit':'drop'}">${n.credit?'Credit your clips':'Drop some links'}</button>`:''}</div>`;
  if(S.pile==='credit')return h+`<div class="rows">${L.map(c=>`<div class="row cr"><div class="line"><div class="grow">${go(c)} <span class="mut sm">${day(c.savedAt)}</span></div><button class="btn" data-edit="${esc(c.id)}">Open card</button></div><p class="sm mut">${names(c).map(esc).join(', ')}</p><div class="line"><input type="text" list="people" id="cr-${esc(c.id)}" data-credit="${esc(c.id)}" aria-label="Who made it?" placeholder="Who made it?" value="${esc(S.credit[c.id])}" autocomplete="off"><button class="btn gold" data-give="${esc(c.id)}">Credit</button></div></div>`).join('')}</div>`;
+ if(S.pile==='addr')return h+`<div class="keys how"><h2>One click on your computer</h2><p>1. Drag this button up to your bookmarks bar. You only do this once.</p><p><a class="btn gold" id="mark" href="${esc(MARK)}">Send to Clip hub</a></p><p>2. Open a clip below. When it shows on Facebook, click that bookmark. You come right back here with the clip ready to play.</p><p class="mut sm">No bookmarks bar? Press Ctrl+Shift+B, or Command+Shift+B on a Mac.</p></div><div class="rows">${L.map(c=>`<div class="row cr"><div class="line"><div class="grow">${/^https:/.test(c.url)?`<a href="${esc(c.url)}" data-fetch="${esc(c.id)}" rel="noreferrer">Open on Facebook</a>`:''} <span class="mut sm">Saved ${day(c.savedAt)}</span></div><button class="btn" data-edit="${esc(c.id)}">Card</button></div>${names(c).length?`<p class="sm mut">${names(c).map(esc).join(', ')}</p>`:''}<input type="url" id="ad-${esc(c.id)}" data-addr="${esc(c.id)}" aria-label="Full address" placeholder="Or paste the full address here" autocomplete="off"></div>`).join('')}</div>`;
  h+=`<div class="line" style="margin-top:12px"><button class="btn" id="tickAll">${S.sel.length===L.length?'Untick all':'Tick all'}</button></div><div class="rows">${L.map(c=>`<div class="row ${S.sel.includes(c.id)?'on':''}"><input type="checkbox" id="t-${esc(c.id)}" data-tick="${esc(c.id)}" ${S.sel.includes(c.id)?'checked':''} aria-label="Tick ${esc(c.app)} clip from ${day(c.savedAt)}"><div>${go(c)}<div class="mut sm">Saved ${day(c.savedAt)}${c.opened?', opened':''}</div></div><button class="btn" data-edit="${esc(c.id)}">Card</button></div>`).join('')}</div>`;
  const k=S.sel.length,s=k===1?'1 clip':k+' clips';
  return h+(S.pile==='aside'?`<div class="dock"><button class="btn gold" id="back" ${k?'':'disabled'}>${k?'Bring back '+s:'Tick links to bring back'}</button></div>`
@@ -364,7 +369,9 @@ const act={
  wsave(){const id=$('dlg').dataset.id,p=all('creators').get(id),n=$('wn').value.trim(),l=$('wl').value.trim();if(!n)return $('werr').textContent='A creator needs a name.';if(l&&!/^https:\/\/\S+\.\S+/.test(l))return $('werr').textContent='Start the link with https://';save('creators',id,{...p,name:n,link:l});$('dlg').close();draw()}
 };
 document.addEventListener('click',e=>{
- const a=e.target.closest('a[data-open]');if(a){const c=clips().find(x=>x.id===a.dataset.open);if(S.tab==='sort'&&S.pile==='sort'&&!S.sel.includes(c.id))S.sel.push(c.id);if(!c.opened)patch(c,{opened:true});setTimeout(()=>typing()||draw(),0);return}
+ if(e.target.closest('#mark')){e.preventDefault();return say('Drag this up to your bookmarks bar. Clicking it here does nothing.')}
+ const ft=e.target.closest('a[data-fetch]');if(ft)return box.set('last',{id:ft.dataset.fetch,at:Date.now()});
+ const a=e.target.closest('a[data-open]');if(a){const c=clips().find(x=>x.id===a.dataset.open);if(short(c))box.set('last',{id:c.id,at:Date.now()});if(S.tab==='sort'&&S.pile==='sort'&&!S.sel.includes(c.id))S.sel.push(c.id);if(!c.opened)patch(c,{opened:true});setTimeout(()=>typing()||draw(),0);return}
  const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
  if(d.door){S.em=$('em')?.value||S.em;return door(d.door)}
  if(d.play){const x=shelf.find(y=>y.id===d.play),el=$('p-'+d.play).querySelector('.screen');el.innerHTML=player(x,el.clientWidth);b.remove();return}
@@ -385,7 +392,7 @@ document.addEventListener('click',e=>{
  else if(d.rm){save('concepts',d.rm,null);splitDlg($('dlg').dataset.id);draw()}
  else if('close'in d){$('dlg').close();draw()}
 });
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='drop')S.drop=t.value;else if(t.id==='by')S.draft.by=t.value;else if(['take','use','notes'].includes(t.id))S.draft[t.id]=t.value;else if(t.dataset.credit)S.credit[t.dataset.credit]=t.value;else if(t.id==='q'){S.q=t.value;$('res').innerHTML=results(clips().filter(c=>pileOf(c)==='filed'))}else if(t.dataset.tick){S.sel=tog(S.sel,t.dataset.tick);draw()}});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='drop')S.drop=t.value;else if(t.id==='full'){if(fbFull(t.value.trim()))act.usefull()}else if(t.dataset.addr){const f=fbFull(t.value.trim()),c=clips().find(x=>x.id===t.dataset.addr);if(f&&c){t.blur();t.value='';change([c],{full:f},'That clip can play now.');draw()}}else if(t.id==='by')S.draft.by=t.value;else if(['take','use','notes'].includes(t.id))S.draft[t.id]=t.value;else if(t.dataset.credit)S.credit[t.dataset.credit]=t.value;else if(t.id==='q'){S.q=t.value;$('res').innerHTML=results(clips().filter(c=>pileOf(c)==='filed'))}else if(t.dataset.tick){S.sel=tog(S.sel,t.dataset.tick);draw()}});
 document.addEventListener('change',e=>{
  if(['take','use','notes'].includes(e.target.id)&&S.tab==='watch'){const c=clips().find(x=>x.id===S.cur),k=e.target.id,v=e.target.value.trim();if(c&&v!==(c[k]||''))patch(c,{[k]:v});return}
  if('kind' in e.target.dataset){const t=$('dlg').dataset.id;save('concepts',t,{...all('concepts').get(t),personal:!!e.target.dataset.kind});draw();return}
@@ -398,15 +405,25 @@ document.addEventListener('keydown',e=>{
  if(e.key!=='Enter')return;if(phase==='door'&&e.target.tagName==='INPUT')return $('main').querySelector('.gold')?.click();if(e.target.id==='full')return act.usefull();if(e.target.dataset.credit)give(e.target.dataset.credit);if(e.target.id==='nb'){e.preventDefault();act.mkb()}if(e.target.id==='newc'){e.preventDefault();act.addc()}});
 /* ---- start ---- */
 const STARTER=[['train','Train'],['teach','Teach'],['mindset','Mindset'],['business','Business'],['psychology','Psychology'],['scripture','Scripture'],['funny','Funny',1],['just-for-me','Just for me',1]];
+// A clip sent over by the bookmark: give its address to the clip just opened, or open it if saved, or save it as new.
+function arrive(){
+ const raw=box.get('sent');if(!raw)return;box.set('sent',null);const f=fbFull(raw),last=box.get('last');box.set('last',null);
+ if(!f)return say('That was not a Facebook video page. Open the clip first, then click the bookmark.');
+ let c=last&&Date.now()-last.at<18e5&&clips().find(x=>x.id===last.id&&short(x));S.tab='watch';S.draft=null;
+ if(c){S.cur=c.id;change([c],{full:f,opened:true},'Address added. This clip plays here now.')}
+ else if(c=clips().find(x=>fbFull(x.full||x.url)===f)){S.cur=c.id;say('You already have this one.')}
+ else{const k=cleanLink(f);S.cur=k.id;save('clips',k.id,{url:k.url,app:k.app,savedAt:Date.now(),concepts:[],creator:null,take:'',aside:false,opened:true});say('Added as a new clip.',()=>{save('clips',k.id,null);S.cur=null;draw()})}
+}
 async function open(){
  const t=setTimeout(()=>{late=true;draw()},10000);phase='loading';draw();
- try{await untilOnline(pull);phase='ok';if(!seq)STARTER.forEach(([id,name,p],i)=>save('concepts',id,{name,parent:null,order:i+1,...(p?{personal:true}:{})}));if(!clips().length)S.tab='drop';draw({top:1})}
+ try{await untilOnline(pull);phase='ok';if(!seq)STARTER.forEach(([id,name,p],i)=>save('concepts',id,{name,parent:null,order:i+1,...(p?{personal:true}:{})}));if(!clips().length)S.tab='drop';arrive();draw({top:1})}
  catch(e){if(e.message==='not_a_member')door('finish');else if(phase!=='door'){phase='lost';draw()}}
  finally{clearTimeout(t)}
 }
 (async()=>{
  const h=new URLSearchParams(location.hash.slice(1));if(location.hash)history.replaceState(null,'',HOME);
  if(h.get('join'))box.set('invite',h.get('join'));
+ if(h.get('full'))box.set('sent',h.get('full').slice(0,2000));
  if(h.get('access_token')){keepSes({access_token:h.get('access_token'),refresh_token:h.get('refresh_token'),expires_in:+h.get('expires_in')});if(h.get('type')==='recovery')return door('reset')}
  if(h.get('error'))return door('in','That link has expired. Ask for a new one.');
  if(ses)return open();
