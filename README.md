@@ -12,6 +12,10 @@ A free place to watch, label and credit the coaching clips you save. The clip pl
 
 Saved links, notes and names never belong in this repo. They live in Supabase behind each person's sign-in. The key in `docs/index.html` is the publishable one, meant to be seen. The database rules do the protecting: the web cannot reach the tables, only the `hub_*` functions, and those check who is calling.
 
+## Staying on
+
+`.github/workflows/keep-on.yml` asks the database one harmless question a day, so the free Supabase plan does not pause it.
+
 ## Checks
 
 - `supabase/test.sql` checks the rules and undoes itself. Run it with `psql` on a throwaway database.

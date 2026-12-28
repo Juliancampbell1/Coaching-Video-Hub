@@ -1,0 +1,30 @@
+name: Keep the hub on
+# Supabase's free plan can pause a project that sits unused. Once a day this asks the database one harmless question.
+# It uses the public key that is already in the site, and it cannot read anyone's clips.
+on:
+  schedule:
+    - cron: '23 17 * * *'
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/keep-on.yml']
+permissions:
+  actions: write
+jobs:
+  keep-on:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask the database a question
+        run: |
+          answer=$(curl -sS --fail-with-body --retry 4 --retry-delay 20 --retry-all-errors --max-time 30 \
+            -X POST 'https://quombpycynkfzwhhwqbh.supabase.co/rest/v1/rpc/hub_invite_ok' \
+            -H 'apikey: sb_publishable_8pY_ZYLzBm94l7uWPti3PQ_v46GFUjp' \
+            -H 'content-type: application/json' -d '{"p_code":"keep-on"}')
+          echo "The database answered: $answer"
+          test "$answer" = false
+      - name: Keep this schedule from switching itself off
+        # GitHub stops schedules in a repo with no activity for 60 days. Turning it on again restarts that clock.
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/keep-on.yml/enable"
