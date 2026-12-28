@@ -14,7 +14,7 @@ Saved links, notes and names never belong in this repo. They live in Supabase be
 
 ## Staying on
 
-`.github/workflows/keep-on.yml` asks the database one harmless question a day, so the free Supabase plan does not pause it.
+`.github/workflows/keep-on.yml` asks the database one harmless question every six hours, so the free Supabase plan does not pause it.
 
 ## Checks
 

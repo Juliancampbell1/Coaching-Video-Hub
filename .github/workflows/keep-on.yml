@@ -1,9 +1,9 @@
 name: Keep the hub on
-# Supabase's free plan can pause a project that sits unused. Once a day this asks the database one harmless question.
+# Supabase's free plan can pause a project that sits unused. A few requests a day keep it on, so this asks one harmless question every six hours.
 # It uses the public key that is already in the site, and it cannot read anyone's clips.
 on:
   schedule:
-    - cron: '23 17 * * *'
+    - cron: '23 */6 * * *'
   workflow_dispatch:
   push:
     paths: ['.github/workflows/keep-on.yml']
